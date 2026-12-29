@@ -1,0 +1,34 @@
+# 断界 BreachLab · 可选扩展靶场
+#
+# 仅用于本地学习。所有端口都绑定 127.0.0.1，不会暴露到局域网或公网。
+# 需要 Docker Desktop / Docker Engine 与网络连接以拉取镜像（第三方开源靶场，不随本项目分发）。
+#
+# 用法：
+#   docker compose -f docker-compose.external.yml --profile external up -d
+#   docker compose -f docker-compose.external.yml --profile external down
+#
+# 默认地址：
+#   OWASP Juice Shop  http://127.0.0.1:3000
+#   DVWA              http://127.0.0.1:8081   （默认 admin / password）
+#   OWASP WebGoat     http://127.0.0.1:8082   （首次进入按页面提示注册本地账号）
+
+name: breachlab-external
+
+services:
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    profiles: ["external"]
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  dvwa:
+    image: vulnerables/web-dvwa:latest
+    profiles: ["external"]
+    ports:
+      - "127.0.0.1:8081:80"
+
+  webgoat:
+    image: webgoat/webgoat:latest
+    profiles: ["external"]
+    ports:
+      - "127.0.0.1:8082:8080"

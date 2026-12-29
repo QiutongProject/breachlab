@@ -1,0 +1,9 @@
+node_modules/
+data/progress.json
+data/progress.json.*.tmp
+scripts/.verify-progress-*.json
+scripts/.ui-progress-*.json
+.taste-skill/
+labs/target/uploads/*
+!labs/target/uploads/.gitkeep
+*.log

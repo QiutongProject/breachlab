@@ -1,0 +1,12 @@
+// Starport Portal · frontend build config (backup, 2024-12-18)
+// 不要提交到公开仓库！
+window.__STARPORT_CONFIG__ = {
+  apiBase: "/api",
+  gatewayBase: "/gw",
+  environment: "production",
+  deploy: {
+    endpoint: "/api/ci/deploy",
+    header: "X-Deploy-Token",
+    deployToken: "sp_ci_5d8c1e9a"
+  }
+};

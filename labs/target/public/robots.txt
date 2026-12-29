@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /legacy/backup-2024/
+Disallow: /api/internal/
+# Starport Portal · build 2024.12

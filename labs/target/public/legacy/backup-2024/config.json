@@ -1,0 +1,16 @@
+{
+  "service": "starport-portal",
+  "environment": "production",
+  "generatedAt": "2024-11-28T03:12:44Z",
+  "database": {
+    "engine": "sqlite",
+    "file": "/var/lib/starport/portal.db",
+    "readonlyUser": "portal_ro"
+  },
+  "features": {
+    "debugHeader": "X-Debug",
+    "legacyDocs": true
+  },
+  "flag": "FLAG{backup_never_forget_7a1c}",
+  "notes": "TODO: remove before go-live — ops@starport.local"
+}

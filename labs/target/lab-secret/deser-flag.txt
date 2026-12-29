@@ -1,0 +1,1 @@
+FLAG{node_deserialize_rce_4e1a}

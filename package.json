@@ -1,0 +1,19 @@
+{
+  "name": "breachlab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "断界 BreachLab · 从初学到专业全等级覆盖的本地渗透测试实训靶场",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "verify": "node scripts/verify-labs.js",
+    "test:ui": "node scripts/ui-smoke.js",
+    "test": "node scripts/verify-labs.js && node scripts/ui-smoke.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}
