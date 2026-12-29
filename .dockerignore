@@ -1,0 +1,11 @@
+.git
+.gitignore
+node_modules
+.taste-skill
+data/progress.json
+data/progress.json.*.tmp
+scripts/.*progress*
+labs/target/uploads/*
+!labs/target/uploads/.gitkeep
+.env
+*.log

@@ -1,0 +1,65 @@
+# 断界 BreachLab · 生产部署（Caddy 自动 HTTPS 反向代理）
+#
+# 准备：把两个域名的 A/AAAA 记录解析到本服务器，开放 80/443 端口，然后：
+#   cp .env.example .env
+#   编辑 .env 中的 CONTROL_DOMAIN / TARGET_DOMAIN
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# 访问：
+#   https://<CONTROL_DOMAIN>   → 控制台（容器 8400）
+#   https://<TARGET_DOMAIN>    → 漏洞靶场（容器 8401）
+#
+# 两个域名需属于同一个父级域名（例如 lab.example.com 与 target.example.com），
+# 否则 CSRF 关卡的跨站表单不会携带 SameSite=Lax 会话 Cookie。
+
+name: breachlab-prod
+
+services:
+  breachlab:
+    build:
+      context: .
+    image: breachlab:latest
+    init: true
+    restart: unless-stopped
+    environment:
+      BIND_HOST: 0.0.0.0
+      PORT: 8400
+      TARGET_PORT: 8401
+      CONTROL_PUBLIC_URL: https://${CONTROL_DOMAIN:?Set CONTROL_DOMAIN in .env}
+      TARGET_PUBLIC_URL: https://${TARGET_DOMAIN:?Set TARGET_DOMAIN in .env}
+      TARGET_INTERNAL_URL: http://127.0.0.1:8401
+    expose:
+      - "8400"
+      - "8401"
+    volumes:
+      - breachlab-data:/app/data
+    networks:
+      - backend
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: breachlab-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      CONTROL_DOMAIN: ${CONTROL_DOMAIN:?Set CONTROL_DOMAIN in .env}
+      TARGET_DOMAIN: ${TARGET_DOMAIN:?Set TARGET_DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - breachlab
+    networks:
+      - backend
+
+volumes:
+  breachlab-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  backend:

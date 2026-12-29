@@ -14,11 +14,51 @@ const { createTargetServer } = require('./labs/target/server');
 
 const PORT = Number(process.env.PORT || 8400);
 const TARGET_PORT = Number(process.env.TARGET_PORT || 8401);
-const HOST = '127.0.0.1';
+const BIND_HOST = process.env.BIND_HOST || '127.0.0.1';
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const TARGET_BASE = `http://${HOST}:${TARGET_PORT}`;
-const CONTROL_BASE = `http://${HOST}:${PORT}`;
 const VERSION = '1.0.0';
+
+function normalizeBaseUrl(value, fallback) {
+  const raw = String(value || fallback || '').trim();
+  try {
+    const parsed = new URL(raw);
+    if (!/^https?:$/.test(parsed.protocol)) return fallback;
+    return parsed.origin;
+  } catch {
+    return fallback;
+  }
+}
+
+const CONTROL_BASE = normalizeBaseUrl(process.env.CONTROL_PUBLIC_URL, `http://127.0.0.1:${PORT}`);
+const TARGET_BASE = normalizeBaseUrl(process.env.TARGET_PUBLIC_URL, `http://127.0.0.1:${TARGET_PORT}`);
+const TARGET_INTERNAL_BASE = normalizeBaseUrl(process.env.TARGET_INTERNAL_URL, `http://127.0.0.1:${TARGET_PORT}`);
+
+// 把内容里的本地默认地址替换为部署时对外公布的地址。
+// SSRF 的 url= 参数与 Payload 速查里的 /internal/ 目标必须留在容器内部；其他 curl 地址改为对外地址。
+function rewritePublicUrls(value) {
+  if (typeof value !== 'string') return value;
+  const guarded = [];
+  let out = value.replace(/(url=|^|\n)(http:\/\/127\.0\.0\.1:8401\/internal\/[^\s'"`]+)/g, (match, prefix, url) => {
+    guarded.push(url);
+    return `${prefix}\u0000G${guarded.length - 1}\u0000`;
+  });
+  out = out
+    .replace(/http:\/\/127\.0\.0\.1:8401/g, TARGET_BASE)
+    .replace(/http:\/\/127\.0\.0\.1:8400/g, CONTROL_BASE);
+  out = out.replace(/\u0000G(\d+)\u0000/g, (match, index) => guarded[Number(index)]);
+  return out;
+}
+
+function rewriteDeep(value) {
+  if (typeof value === 'string') return rewritePublicUrls(value);
+  if (Array.isArray(value)) return value.map(rewriteDeep);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [key, item] of Object.entries(value)) out[key] = rewriteDeep(item);
+    return out;
+  }
+  return value;
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -85,7 +125,7 @@ function publicLab(lab) {
 function bootstrapPayload() {
   const state = progress.getPublicState();
   const guides = loadGuides();
-  return {
+  return rewriteDeep({
     product: {
       name: '断界',
       latin: 'BreachLab',
@@ -93,6 +133,8 @@ function bootstrapPayload() {
       version: VERSION,
       controlBase: CONTROL_BASE,
       targetBase: TARGET_BASE,
+      bindHost: BIND_HOST,
+      targetPort: TARGET_PORT,
     },
     levels: LEVELS,
     labs: LABS.map(publicLab),
@@ -109,7 +151,7 @@ function bootstrapPayload() {
       toolCount: TOOLS.length,
       totalXp: state.stats.labsPointsTotal + guides.length * progress.POINTS.lesson + PROJECTS.reduce((sum, p) => sum + p.milestones.length, 0) * progress.POINTS.milestone,
     },
-  };
+  });
 }
 
 function serveStatic(req, res, pathname) {
@@ -148,20 +190,32 @@ async function handleApi(req, res, pathname, url) {
     return sendJson(res, 200, { state: progress.getPublicState() });
   }
 
+  if (method === 'GET' && pathname === '/api/config') {
+    return sendJson(res, 200, { controlBase: CONTROL_BASE, targetBase: TARGET_BASE });
+  }
+
   if (method === 'GET' && pathname.startsWith('/api/guides/')) {
     const slug = decodeURIComponent(pathname.slice('/api/guides/'.length));
     const guide = getGuide(slug);
     if (!guide) return sendJson(res, 404, { error: '指南不存在' });
-    return sendJson(res, 200, { ...guideMeta(guide), html: guide.html, toc: guide.toc });
+    return sendJson(res, 200, rewriteDeep({ ...guideMeta(guide), html: guide.html, toc: guide.toc }));
   }
 
   if (method === 'GET' && pathname === '/healthz') {
-    return sendJson(res, 200, { ok: true, service: 'breachlab-control', version: VERSION, targetBase: TARGET_BASE, targetPort: TARGET_PORT });
+    return sendJson(res, 200, {
+      ok: true,
+      service: 'breachlab-control',
+      version: VERSION,
+      controlBase: CONTROL_BASE,
+      targetBase: TARGET_BASE,
+      targetPort: TARGET_PORT,
+      bindHost: BIND_HOST,
+    });
   }
 
   if (method === 'GET' && pathname === '/api/report/export') {
     const state = progress.getPublicState();
-    const markdown = buildMarkdown(state);
+    const markdown = rewritePublicUrls(buildMarkdown(state));
     const date = state.report.date || progress.today();
     const body = Buffer.from(markdown, 'utf8');
     const inline = url.searchParams.get('inline') === '1';
@@ -255,12 +309,17 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-const targetServer = createTargetServer({ port: TARGET_PORT });
+const targetServer = createTargetServer({
+  port: TARGET_PORT,
+  bindHost: BIND_HOST,
+  publicBase: TARGET_BASE,
+  internalBase: TARGET_INTERNAL_BASE,
+});
 
-function listen(serverInstance, port, label) {
+function listen(serverInstance, port) {
   return new Promise((resolve, reject) => {
     serverInstance.once('error', reject);
-    serverInstance.listen(port, HOST, () => {
+    serverInstance.listen(port, BIND_HOST, () => {
       serverInstance.removeListener('error', reject);
       resolve();
     });
@@ -268,13 +327,15 @@ function listen(serverInstance, port, label) {
 }
 
 async function main() {
-  await listen(targetServer, TARGET_PORT, 'target');
-  await listen(server, PORT, 'control');
+  await listen(targetServer, TARGET_PORT);
+  await listen(server, PORT);
   console.log('');
-  console.log('  断界 BreachLab · 本地渗透测试实训靶场');
+  console.log('  断界 BreachLab · 渗透测试实训靶场');
   console.log('  ─────────────────────────────────────────────');
+  console.log(`  监听地址   ${BIND_HOST}:${PORT} / ${BIND_HOST}:${TARGET_PORT}`);
   console.log(`  控制台     ${CONTROL_BASE}`);
   console.log(`  漏洞靶场   ${TARGET_BASE}`);
+  console.log(`  内部靶场   ${TARGET_INTERNAL_BASE}`);
   console.log(`  关卡 ${LABS.length} 个 · 指南 ${loadGuides().length} 篇 · 项目 ${PROJECTS.length} 个 · 工具 ${TOOLS.length} 条`);
   console.log('  按 Ctrl+C 停止服务');
   console.log('');

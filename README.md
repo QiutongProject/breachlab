@@ -135,6 +135,64 @@ npm test              # run both suites
 
 `npm run verify` never touches `data/progress.json`: it uses random ports and a temporary progress file, then cleans up.
 
+## Docker and real-server deployment
+
+The repository ships a production-ready image definition. The image runs both the console (8400) and the vulnerable target (8401) in one container as the unprivileged `node` user, includes `iputils-ping` for the command-injection lab, and writes progress to `/app/data` (a named volume).
+
+### Option A: direct HTTP ports (quickest)
+
+```bash
+cp .env.example .env
+# edit .env, for example on a cloud server:
+#   CONTROL_PUBLIC_URL=http://203.0.113.10:8400
+#   TARGET_PUBLIC_URL=http://203.0.113.10:8401
+#   BIND_ADDR=0.0.0.0
+docker compose up -d --build
+docker compose logs -f breachlab
+```
+
+Open `http://<server-ip>:8400`. Make sure TCP 8400 and 8401 are allowed in the firewall/security group.
+
+`CONTROL_PUBLIC_URL` and `TARGET_PUBLIC_URL` are the addresses the **browser** uses. They are injected into lab entries, walkthrough commands, guide HTML and the CSRF attack page. If you leave the defaults (`127.0.0.1`), remote browsers will be pointed at their own localhost. The SSRF `/internal/` payload targets intentionally stay on `127.0.0.1:8401` inside the container; the token-protected `/internal/cloud/secrets` step uses the public target address.
+
+### Option B: automatic HTTPS with Caddy (recommended for a real server)
+
+1. Point two DNS A/AAAA records to the server, for example `lab.example.com` and `target.example.com`. Use subdomains of the **same parent domain** so the CSRF lab's cross-subdomain form still sends the `SameSite=Lax` session cookie.
+2. Open TCP 80 and 443 (and UDP 443 for HTTP/3) in the firewall/security group.
+3. Configure and start:
+
+```bash
+cp .env.example .env
+# edit .env:
+#   CONTROL_DOMAIN=lab.example.com
+#   TARGET_DOMAIN=target.example.com
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml ps
+```
+
+Open `https://lab.example.com`. Caddy obtains and renews TLS certificates automatically, proxies the console domain to `breachlab:8400` and the target domain to `breachlab:8401`, and the application ports are not published on the host. The OAuth lab validates `redirect_uri` against `https://<TARGET_DOMAIN>`; the OAuth, SSRF and CSRF labs work through the reverse proxy.
+
+### Data, logs and operations
+
+```bash
+docker compose ps                     # service status (healthcheck included)
+docker compose logs -f breachlab      # application logs
+docker compose restart breachlab      # restart
+docker compose down                   # stop, keep the data volume
+docker compose down -v                # stop and delete progress + target uploads volume
+docker cp breachlab:/app/data/progress.json ./progress-backup.json   # back up progress
+
+# Run the isolated 28-lab verification inside the running container
+docker exec breachlab node scripts/verify-labs.js
+```
+
+Container notes:
+
+- `docker compose up -d` with no `.env` binds ports to `127.0.0.1` only and uses `http://127.0.0.1:8400/8401`, which is ideal for local Docker testing.
+- The image does not bundle Chrome. In a container the stored-XSS review bot uses its deterministic DOM-event fallback; install Chrome in a derived image and set `CHROME_PATH` if you want real headless execution.
+- The image is verified with `docker build`, `docker compose up -d`, and a full **30 / 30** verification inside the container (28 labs + control plane + scoring). `deploy/Caddyfile` is validated with `caddy validate`.
+- The app intentionally contains RCE-level labs. Containerization limits blast radius but does not make an intentionally vulnerable service safe for arbitrary internet exposure. Restrict access with a firewall allowlist, VPN, or an authenticated gateway in front of Caddy; do not run it on an untrusted public host.
+
 ## How to use BreachLab
 
 - **Try first, read later.** Every lab has three progressive hints and a collapsed walkthrough. You can open the walkthrough immediately, but 10–15 minutes of attempting first makes the lesson stick.
@@ -149,6 +207,11 @@ npm test              # run both suites
 breachlab/
 ├── server.js                     # console HTTP server + APIs + target launcher
 ├── package.json
+├── Dockerfile                    # single-container image (console + target, non-root node user)
+├── docker-compose.yml            # direct port mapping deployment
+├── docker-compose.prod.yml       # HTTPS deployment with Caddy (automatic TLS)
+├── deploy/Caddyfile              # reverse proxy for console + target domains
+├── .env.example                  # deployment variables template
 ├── docker-compose.external.yml   # optional external ranges (Juice Shop / DVWA / WebGoat)
 ├── data/
 │   ├── labs.js                   # 28 labs: metadata, walkthroughs, flags (server-only)
@@ -191,21 +254,28 @@ Console server.js ──────────────► data/progress.js
 - **Flags never reach the client.** `/api/bootstrap` strips `flag` from every lab (`{ flag, ...rest }`); only the submit endpoint compares flags on the server.
 - **Labs are real HTTP routes.** All vulnerable scenarios live in `labs/target/server.js`. The target's SQLite database is in-memory, so target data resets on restart; learning progress lives on the console side and is unaffected.
 - **Stored-XSS review bot.** The lab prefers a local headless Chrome/Edge to actually open the admin review page and execute the payload. If no browser is available it falls back to DOM-event simulation so the lab still works offline.
+- **Configurable public URLs.** In containers or behind a reverse proxy, `CONTROL_PUBLIC_URL` / `TARGET_PUBLIC_URL` are injected into lab entries, walkthrough commands, guide HTML and the CSRF attack page. SSRF `url=` targets stay on the internal container address.
 - **External environments are optional.** `docker-compose.external.yml` declares three open-source vulnerable apps bound to `127.0.0.1`; images are not bundled and require network access to pull.
 
 ## Configuration
 
 | Environment variable | Default | Description |
 | --- | --- | --- |
-| `PORT` | `8400` | Console port |
-| `TARGET_PORT` | `8401` | Vulnerable range port |
+| `PORT` | `8400` | Console listen port |
+| `TARGET_PORT` | `8401` | Vulnerable range listen port |
+| `BIND_HOST` | `127.0.0.1` | Listen address for both servers; containers use `0.0.0.0` |
+| `CONTROL_PUBLIC_URL` | `http://127.0.0.1:${PORT}` | Console URL as seen by the browser (used in lab/guide links and the CSRF page) |
+| `TARGET_PUBLIC_URL` | `http://127.0.0.1:${TARGET_PORT}` | Target URL as seen by the browser; also used for OAuth `redirect_uri` validation |
+| `TARGET_INTERNAL_URL` | `http://127.0.0.1:${TARGET_PORT}` | Target URL used inside the server for the headless review bot |
 | `BREACHLAB_PROGRESS` | `data/progress.json` | Progress file path (used by the verifier for isolation) |
 | `CHROME_PATH` | auto-detected | Browser used by the stored-XSS bot and verification scripts |
 
-Example:
+Example (host port mapping or reverse proxy):
 
 ```bash
-PORT=8500 TARGET_PORT=8501 npm start
+PORT=8500 TARGET_PORT=8501 \
+CONTROL_PUBLIC_URL=https://lab.example.com TARGET_PUBLIC_URL=https://target.example.com \
+npm start
 ```
 
 ## Optional external ranges
@@ -225,6 +295,7 @@ The Active Directory, Kubernetes and mobile projects require isolated environmen
 - `npm run verify`: starts an isolated instance and executes the **real exploit chain for all 28 labs**, then submits each flag. It also checks that `/api/bootstrap` leaks no flags, the guide API and table of contents, lesson/milestone/note state, report saving, Markdown export (28 findings, tester included, no real flag values), total XP of 7,795 (all labs + one guide + one milestone), and the top rank.
 - `npm run test:ui`: drives a local Chrome with `playwright-core` through Overview → lab search/filter → lab detail (hints, wrong flag, correct flag, completion dialog, notes) → guide loading and mark-as-read → tool search/category switch → project milestone → report edit/save/download → settings rename/reset → mobile navigation drawer and no horizontal overflow.
 - Latest local results: `verify-labs.js` **30 / 30 passed**; `ui-smoke.js` **9 / 9 passed**, with no browser console errors.
+- Container verification: `docker build` succeeds; `docker compose up -d` passes its healthcheck; `docker exec breachlab node scripts/verify-labs.js` passes **30 / 30** inside the container; OAuth and CSRF flows were also exercised through remapped public ports; `deploy/Caddyfile` passes `caddy validate`.
 - Visual QA: the design-taste `inspect.mjs --app` checker was run at 1440 / 768 / 390 px on every main page; final results are 0 FAIL and 0 WARN across all inspected pages. The remaining `lint.mjs --app` notes are deliberate stylesheet decisions (monospace for numbers/IDs, modal shadow, focus ring and milestone numbering).
 - Note: the automated checks and test labels are written in Chinese, matching the in-app language.
 

@@ -135,6 +135,64 @@ npm test              # 依次运行以上两项
 
 `npm run verify` 不会修改 `data/progress.json`：它使用随机端口与临时进度文件，测试结束后自动清理。
 
+## Docker 与真实服务器部署
+
+仓库已经包含可直接构建的容器镜像定义：单个容器内同时运行控制台（8400）与漏洞靶场（8401），以非 root 的 `node` 用户运行，安装了命令注入关卡需要的 `iputils-ping`，学习进度写入命名卷 `/app/data`。
+
+### 方案 A：直接暴露 HTTP 端口（最快）
+
+```bash
+cp .env.example .env
+# 编辑 .env，例如在云服务器上：
+#   CONTROL_PUBLIC_URL=http://203.0.113.10:8400
+#   TARGET_PUBLIC_URL=http://203.0.113.10:8401
+#   BIND_ADDR=0.0.0.0
+docker compose up -d --build
+docker compose logs -f breachlab
+```
+
+浏览器打开 `http://<服务器IP>:8400`。记得在防火墙/安全组放行 TCP 8400 与 8401。
+
+`CONTROL_PUBLIC_URL` 与 `TARGET_PUBLIC_URL` 是**浏览器访问时使用的地址**，会被注入到关卡入口、解题命令、指南 HTML 和 CSRF 攻击页面。如果保留默认的 `127.0.0.1`，远程浏览器会被指向访问者自己的本机。SSRF 关卡的 `url=` 内部目标仍保持容器内的 `127.0.0.1:8401`；需要用令牌访问的 `/internal/cloud/secrets` 步骤则使用对外靶场地址。
+
+### 方案 B：Caddy 自动 HTTPS 反向代理（真实服务器推荐）
+
+1. 把两个域名的 A/AAAA 记录解析到服务器，例如 `lab.example.com` 与 `target.example.com`。两个域名必须是**同一个父级域名**的子域名，这样 CSRF 关卡的跨子域表单才能携带 `SameSite=Lax` 会话 Cookie。
+2. 在防火墙/安全组放行 TCP 80、443（以及 UDP 443，用于 HTTP/3）。
+3. 配置并启动：
+
+```bash
+cp .env.example .env
+# 编辑 .env：
+#   CONTROL_DOMAIN=lab.example.com
+#   TARGET_DOMAIN=target.example.com
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml ps
+```
+
+浏览器打开 `https://lab.example.com`。Caddy 会自动申请与续期 TLS 证书，把控制台域名反代到 `breachlab:8400`、把靶场域名反代到 `breachlab:8401`，应用端口不在宿主机上公开。OAuth 关卡会用 `https://<TARGET_DOMAIN>` 校验 `redirect_uri`；OAuth、SSRF 与 CSRF 关卡都能通过反向代理正常工作。
+
+### 数据、日志与运维
+
+```bash
+docker compose ps                     # 服务状态（含健康检查）
+docker compose logs -f breachlab      # 应用日志
+docker compose restart breachlab      # 重启
+docker compose down                   # 停止，保留数据卷
+docker compose down -v                # 停止并删除进度/上传数据卷
+docker cp breachlab:/app/data/progress.json ./progress-backup.json   # 备份学习进度
+
+# 在运行中的容器里执行隔离端口的 28 关完整验证
+docker exec breachlab node scripts/verify-labs.js
+```
+
+容器说明：
+
+- 没有 `.env` 时，`docker compose up -d` 只把端口绑定到 `127.0.0.1`，公开地址默认为 `http://127.0.0.1:8400/8401`，适合本机 Docker 测试。
+- 镜像不内置 Chrome，容器内的存储型 XSS 审核机器人会使用确定性的 DOM 事件模拟兜底；如果希望真实无头浏览器执行，可基于本镜像安装 Chrome 并设置 `CHROME_PATH`。
+- 镜像已通过 `docker build`、`docker compose up -d` 健康检查，并在容器内完整运行 `node scripts/verify-labs.js` **30 / 30 通过**（28 关 + 控制面 + 计分）；`deploy/Caddyfile` 也已通过 `caddy validate`。
+- 本项目故意包含 RCE 级练习关卡，容器化只能限制影响范围，不能让一个故意脆弱的服务安全地暴露在任意公网上。请通过防火墙白名单、VPN 或带认证的网关限制访问；不要直接放在不可信的公网主机上。
+
 ## 怎么用这个靶场
 
 - **先尝试，再看答案**：每关有 3 层递进提示；解题思路默认折叠。直接展开也能学，但先试 10–15 分钟记忆更深。
@@ -146,9 +204,14 @@ npm test              # 依次运行以上两项
 ## 目录结构
 
 ```text
-靶场/
+breachlab/
 ├── server.js                     # 控制台 HTTP 服务 + API + 启动靶场
 ├── package.json
+├── Dockerfile                    # 单容器镜像（控制台 + 靶场，非 root node 用户）
+├── docker-compose.yml            # 直接端口映射部署
+├── docker-compose.prod.yml       # Caddy 自动 HTTPS 反向代理部署
+├── deploy/Caddyfile              # 控制台与靶场双域名反代配置
+├── .env.example                  # 部署环境变量模板
 ├── docker-compose.external.yml   # 可选扩展环境（Juice Shop / DVWA / WebGoat）
 ├── data/
 │   ├── labs.js                   # 28 个关卡的元数据、解法、flag（仅服务端）
@@ -191,21 +254,28 @@ npm test              # 依次运行以上两项
 - **Flag 不下发**：`/api/bootstrap` 对每个关卡做 `{ flag, ...rest }` 剥离，只有提交接口在服务端比对。
 - **关卡实现独立**：所有漏洞场景在 `labs/target/server.js` 内，通过真实 HTTP 路由暴露；SQLite 使用内存库，重启即重置靶场数据（进度保存在控制台侧，不受影响）。
 - **存储型 XSS 审核机器人**：优先用本机无头 Chrome/Edge 真实打开审核页并执行 Payload；找不到浏览器时退化为“DOM 事件模拟”，保证离线可用。
+- **对外地址可配置**：容器或反向代理部署时通过 `CONTROL_PUBLIC_URL` / `TARGET_PUBLIC_URL` 注入浏览器可见地址，关卡入口、解题命令、指南 HTML 与 CSRF 攻击页会按部署地址输出；SSRF 的内部 `url=` 目标保持在容器内。
 - **外部环境可选**：`docker-compose.external.yml` 只声明三个开源靶场并绑定 `127.0.0.1`，不随项目分发镜像；需要网络拉取。
 
 ## 配置项
 
 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `PORT` | `8400` | 控制台端口 |
-| `TARGET_PORT` | `8401` | 漏洞靶场端口 |
+| `PORT` | `8400` | 控制台监听端口 |
+| `TARGET_PORT` | `8401` | 漏洞靶场监听端口 |
+| `BIND_HOST` | `127.0.0.1` | 两个服务的监听地址；容器内使用 `0.0.0.0` |
+| `CONTROL_PUBLIC_URL` | `http://127.0.0.1:${PORT}` | 浏览器访问控制台使用的地址（用于关卡/指南链接与 CSRF 攻击页） |
+| `TARGET_PUBLIC_URL` | `http://127.0.0.1:${TARGET_PORT}` | 浏览器访问靶场使用的地址，也用于 OAuth `redirect_uri` 校验 |
+| `TARGET_INTERNAL_URL` | `http://127.0.0.1:${TARGET_PORT}` | 服务端内部（无头审核机器人）访问靶场使用的地址 |
 | `BREACHLAB_PROGRESS` | `data/progress.json` | 学习进度文件路径（验证脚本用它隔离数据） |
 | `CHROME_PATH` | 自动探测 | 存储型 XSS 审核机器人与验证脚本使用的浏览器路径 |
 
-示例：
+示例（端口映射或反向代理场景）：
 
 ```bash
-PORT=8500 TARGET_PORT=8501 npm start
+PORT=8500 TARGET_PORT=8501 \
+CONTROL_PUBLIC_URL=https://lab.example.com TARGET_PUBLIC_URL=https://target.example.com \
+npm start
 ```
 
 ## 扩展靶场（可选）
@@ -225,6 +295,7 @@ AD、Kubernetes 与移动端项目需要自行准备隔离环境，具体参考�
 - `npm run verify`：启动隔离端口的完整服务，逐个执行 **28 个关卡的真实利用链**并提交 flag；随后验证 bootstrap 不泄露 flag、指南接口与目录、已读/里程碑/笔记、报告保存与 Markdown 导出（28 条发现、包含测试人员、不包含任何真实 flag）、XP 合计 7,795（28 关满分 + 1 篇指南 + 1 个里程碑）与最高军衔。
 - `npm run test:ui`：用 `playwright-core` 驱动本机 Chrome，覆盖总览 → 关卡搜索/筛选 → 关卡详情（提示、错误 flag、正确 flag、完成弹窗、笔记）→ 指南加载与已读 → 工具搜索/分类 → 项目里程碑 → 报告编辑/保存/下载 → 设置改名/重置 → 手机视口折叠导航与无横向溢出。
 - 当前验证结果：`verify-labs.js` **30 / 30 通过**；`ui-smoke.js` **9 / 9 通过**，无浏览器控制台错误。
+- 容器验证：`docker build` 构建成功；`docker compose up -d` 健康检查通过；容器内执行 `node scripts/verify-labs.js` **30 / 30 通过**；通过端口重映射实际走通 OAuth 与 CSRF 关卡；`deploy/Caddyfile` 通过 `caddy validate`。
 - 视觉检查：使用 design-taste 的 `inspect.mjs --app` 在 1440 / 768 / 390 三个宽度检查全部主要页面；最终各页面 0 FAIL。`lint.mjs --app` 的剩余提示为样式表设计决定（数字/ID 使用等宽字体、弹窗阴影、焦点环与里程碑序号），已确认可保留。
 
 ## 安全边界与注意事项

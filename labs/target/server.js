@@ -1102,9 +1102,22 @@ async function reviewTicketWithBot(ticketId, body, baseUrl) {
 
 // ───────────────────────────── 请求处理 ─────────────────────────────
 
+function normalizeOrigin(value, fallback) {
+  try {
+    const parsed = new URL(value);
+    if (!/^https?:$/.test(parsed.protocol)) return fallback;
+    return parsed.origin;
+  } catch {
+    return fallback;
+  }
+}
+
 function createTargetServer(options = {}) {
   const PORT = Number(options.port || 8401);
-  const BASE = `http://127.0.0.1:${PORT}`;
+  const BIND_HOST = options.bindHost || '127.0.0.1';
+  const INTERNAL_BASE = normalizeOrigin(options.internalBase, `http://127.0.0.1:${PORT}`);
+  const PUBLIC_BASE = normalizeOrigin(options.publicBase, INTERNAL_BASE);
+  const BASE = INTERNAL_BASE;
 
   function handleGateway(req, res, rawPath) {
     const decoded = (() => {
@@ -1679,7 +1692,7 @@ function createTargetServer(options = {}) {
           return sendJson(res, 400, { error: '仅支持 client_id=portal 与 response_type=code' });
         }
         // 故意保留的宽松校验：只检查是否属于本站 origin
-        if (!redirectUri.startsWith(`${BASE}/`)) {
+        if (!redirectUri.startsWith(`${PUBLIC_BASE}/`)) {
           return sendJson(res, 400, { error: 'redirect_uri 不在允许的站点范围内' });
         }
         let target;
@@ -1699,11 +1712,11 @@ function createTargetServer(options = {}) {
         const to = parsed.searchParams.get('to') || '/';
         let target;
         try {
-          target = new URL(to, BASE);
+          target = new URL(to, PUBLIC_BASE);
         } catch {
           return sendText(res, 400, '无效的跳转地址');
         }
-        if (target.origin !== BASE) return sendText(res, 400, '仅允许站内跳转');
+        if (target.origin !== PUBLIC_BASE) return sendText(res, 400, '仅允许站内跳转');
         for (const [key, value] of parsed.searchParams.entries()) {
           if (key !== 'to') target.searchParams.set(key, value);
         }
@@ -1873,6 +1886,9 @@ function createTargetServer(options = {}) {
 
   // 让报告导出与测试脚本可以读取一些只读元信息
   handler.BASE = BASE;
+  handler.PUBLIC_BASE = PUBLIC_BASE;
+  handler.INTERNAL_BASE = INTERNAL_BASE;
+  handler.BIND_HOST = BIND_HOST;
   handler.PORT = PORT;
 
   return http.createServer(handler);

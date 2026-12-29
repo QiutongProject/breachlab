@@ -1,0 +1,12 @@
+# Caddy automatically obtains and renews Let's Encrypt certificates for both domains.
+# CONTROL_DOMAIN and TARGET_DOMAIN are supplied by docker-compose.prod.yml.
+
+{$CONTROL_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy breachlab:8400
+}
+
+{$TARGET_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy breachlab:8401
+}

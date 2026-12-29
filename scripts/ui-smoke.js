@@ -64,7 +64,15 @@ async function main() {
 
   const child = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
-    env: { ...process.env, PORT: String(CPORT), TARGET_PORT: String(TPORT), BREACHLAB_PROGRESS: PROGRESS_FILE },
+    env: {
+      ...process.env,
+      PORT: String(CPORT),
+      TARGET_PORT: String(TPORT),
+      BREACHLAB_PROGRESS: PROGRESS_FILE,
+      CONTROL_PUBLIC_URL: BASE,
+      TARGET_PUBLIC_URL: `http://127.0.0.1:${TPORT}`,
+      TARGET_INTERNAL_URL: `http://127.0.0.1:${TPORT}`,
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 

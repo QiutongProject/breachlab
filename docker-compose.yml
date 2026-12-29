@@ -1,0 +1,38 @@
+# 断界 BreachLab · 单容器直接端口映射部署
+#
+# 本地 Docker 测试：
+#   docker compose up -d --build
+#   open http://127.0.0.1:8400
+#
+# 真实服务器（HTTP + 端口）：
+#   cp .env.example .env
+#   编辑 .env：CONTROL_PUBLIC_URL / TARGET_PUBLIC_URL 改为公网 IP 或域名，BIND_ADDR=0.0.0.0
+#   docker compose up -d --build
+#
+# 生产环境建议改用带 HTTPS 的 docker-compose.prod.yml（Caddy 自动证书）。
+
+name: breachlab
+
+services:
+  breachlab:
+    build:
+      context: .
+    image: breachlab:latest
+    container_name: breachlab
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:8400:8400"
+      - "${BIND_ADDR:-127.0.0.1}:8401:8401"
+    environment:
+      BIND_HOST: 0.0.0.0
+      PORT: 8400
+      TARGET_PORT: 8401
+      CONTROL_PUBLIC_URL: ${CONTROL_PUBLIC_URL:-http://127.0.0.1:8400}
+      TARGET_PUBLIC_URL: ${TARGET_PUBLIC_URL:-http://127.0.0.1:8401}
+      TARGET_INTERNAL_URL: http://127.0.0.1:8401
+    volumes:
+      - breachlab-data:/app/data
+
+volumes:
+  breachlab-data:

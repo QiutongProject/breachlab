@@ -123,6 +123,14 @@
     return esc(text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
   }
 
+  function hostOf(url) {
+    try {
+      return new URL(url).host;
+    } catch (error) {
+      return String(url || '');
+    }
+  }
+
   // ───────────────────────────── 图标 ─────────────────────────────
 
   const ICONS = {
@@ -297,9 +305,9 @@
           ${logoMark()}
           <span class="brand-copy"><span class="brand-name">断界</span><span class="brand-sub">渗透测试实训靶场</span></span>
         </a>
-        <a class="scope" href="${S.data.product.targetBase}" target="_blank" rel="noopener" title="打开星港科技靶场门户">
+        <a class="scope" href="${S.data.product.targetBase}" target="_blank" rel="noopener" title="打开星港科技靶场门户：${esc(S.data.product.targetBase)}">
           <span class="scope-dot" aria-hidden="true"></span>
-          <span class="scope-copy"><span class="scope-label">本地靶场</span><span class="scope-host mono">127.0.0.1:8401</span></span>
+          <span class="scope-copy"><span class="scope-label">漏洞靶场</span><span class="scope-host mono">${esc(hostOf(S.data.product.targetBase))}</span></span>
           ${icon('external', 14)}
         </a>
       </div>
