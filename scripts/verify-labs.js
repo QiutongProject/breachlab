@@ -204,16 +204,27 @@ const exploits = {
 
   async 'csrf-email'() {
     const cookie = await login('lin.xiao', 'welcome123');
+    // 1) 模拟账号设置页的正常 UI 请求：邮箱应成功修改，但不应触发 CSRF 关卡标记
+    const manual = await readJson(await fetch(`${TB}/api/account/email`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Sp-Client': 'account-ui', Cookie: cookie },
+      body: JSON.stringify({ email: 'manual-change@example.test' }),
+    }));
+    expect(manual.ok && manual.changed, '账号页正常修改邮箱失败');
+    const manualHtml = await (await fetch(`${TB}/account`, { headers: { Cookie: cookie } })).text();
+    expect(manualHtml.includes('manual-change@example.test'), '正常修改后的邮箱未写入账号页');
+    expect(!manualHtml.includes(FLAGS['csrf-email']), '正常账号页修改邮箱不应触发 CSRF 关卡标记');
+    // 2) 模拟跨站 HTML 表单：不带自定义头，端点接受表单编码并改绑邮箱
     const res = await fetch(`${TB}/api/account/email`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie },
       body: 'email=attacker%40evil.test',
     });
     const json = await readJson(res);
-    expect(json.ok && json.changed, '邮箱改绑请求失败');
+    expect(json.ok && json.changed, 'CSRF 邮箱改绑请求失败');
     const html = await (await fetch(`${TB}/account`, { headers: { Cookie: cookie } })).text();
     const attackerPage = await (await fetch(`${CB}/lab/csrf-attacker.html`)).text();
-    expect(attackerPage.includes('/api/account/email'), 'CSRF 攻击页面缺少表单目标');
+    expect(attackerPage.includes('/api/account/email') && attackerPage.includes('/api/config'), 'CSRF 攻击页面缺少动态目标配置或表单目标');
     return extractFlag(html, 'csrf-email');
   },
 

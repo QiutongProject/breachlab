@@ -301,6 +301,10 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('Method Not Allowed');
     }
+    if (pathname === '/favicon.ico') {
+      res.writeHead(204);
+      return res.end();
+    }
     return serveStatic(req, res, url.pathname);
   } catch (error) {
     const status = error.statusCode || 500;

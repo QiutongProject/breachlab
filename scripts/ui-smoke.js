@@ -262,6 +262,32 @@ async function main() {
       if (sidebarName !== '测试学员') throw new Error('重置后个人名称不应被清空');
     });
 
+    await step('CSRF：正常改邮箱不触发标记，攻击页跨端口改绑后显示 flag', async () => {
+      const targetBase = `http://127.0.0.1:${TPORT}`;
+      await page.goto(`${targetBase}/login`, { waitUntil: 'domcontentloaded' });
+      await page.fill('#username', 'lin.xiao');
+      await page.fill('#password', 'welcome123');
+      await page.locator('#login-form button[type="submit"]').click();
+      await page.waitForURL('**/dashboard');
+      await page.goto(`${targetBase}/account`, { waitUntil: 'domcontentloaded' });
+      await page.fill('#email', 'manual-ui@example.test');
+      const reloaded = page.waitForEvent('load');
+      await page.locator('#email-form button[type="submit"]').click();
+      await reloaded;
+      await page.waitForFunction(() => document.querySelector('#email') && document.querySelector('#email').value === 'manual-ui@example.test');
+      let bodyText = await page.locator('body').innerText();
+      if ((await page.inputValue('#email')) !== 'manual-ui@example.test') throw new Error('正常账号页修改邮箱未生效');
+      if (bodyText.includes('FLAG{csrf_email_changed_8b2e}')) throw new Error('正常账号页修改邮箱不应触发 CSRF 关卡标记');
+      await page.goto(`${BASE}/lab/csrf-attacker.html`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => document.getElementById('status').textContent.includes('请求已提交'));
+      await page.goto(`${targetBase}/account`, { waitUntil: 'domcontentloaded' });
+      bodyText = await page.locator('body').innerText();
+      if ((await page.inputValue('#email')) !== 'attacker@evil.test') throw new Error('CSRF 表单未把邮箱改为 attacker@evil.test');
+      if (!bodyText.includes('FLAG{csrf_email_changed_8b2e}')) throw new Error('CSRF 利用后账号页未显示关卡 flag');
+      await page.screenshot({ path: path.join(SHOTS_DIR, '11-csrf-account.png') });
+      await page.goto(`${BASE}/#/overview`, { waitUntil: 'domcontentloaded' });
+    });
+
     await step('手机视口：导航折叠、抽屉可用、无横向溢出', async () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`${BASE}/#/overview`, { waitUntil: 'domcontentloaded' });

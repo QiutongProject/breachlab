@@ -137,7 +137,7 @@ npm test              # run both suites
 
 ## Docker and real-server deployment
 
-The repository ships a production-ready image definition. The image runs both the console (8400) and the vulnerable target (8401) in one container as the unprivileged `node` user, includes `iputils-ping` for the command-injection lab, and writes progress to `/app/data` (a named volume).
+The repository ships a production-ready image definition. Based on `node:24-alpine`, the image runs both the console (8400) and the vulnerable target (8401) in one container as the unprivileged `node` user, includes BusyBox `ping` for the command-injection lab, and writes progress to `/app/data` (a named volume).
 
 ### Option A: direct HTTP ports (quickest)
 
@@ -293,8 +293,8 @@ The Active Directory, Kubernetes and mobile projects require isolated environmen
 ## Verification and tests
 
 - `npm run verify`: starts an isolated instance and executes the **real exploit chain for all 28 labs**, then submits each flag. It also checks that `/api/bootstrap` leaks no flags, the guide API and table of contents, lesson/milestone/note state, report saving, Markdown export (28 findings, tester included, no real flag values), total XP of 7,795 (all labs + one guide + one milestone), and the top rank.
-- `npm run test:ui`: drives a local Chrome with `playwright-core` through Overview → lab search/filter → lab detail (hints, wrong flag, correct flag, completion dialog, notes) → guide loading and mark-as-read → tool search/category switch → project milestone → report edit/save/download → settings rename/reset → mobile navigation drawer and no horizontal overflow.
-- Latest local results: `verify-labs.js` **30 / 30 passed**; `ui-smoke.js` **9 / 9 passed**, with no browser console errors.
+- `npm run test:ui`: drives a local Chrome with `playwright-core` through Overview → lab search/filter → lab detail (hints, wrong flag, correct flag, completion dialog, notes) → guide loading and mark-as-read → tool search/category switch → project milestone → report edit/save/download → settings rename/reset → real browser CSRF flow (a normal account-page email change must not mark the lab; the attacker page's cross-origin form changes the email and reveals the flag) → mobile navigation drawer and no horizontal overflow.
+- Latest local results: `verify-labs.js` **30 / 30 passed**; `ui-smoke.js` **10 / 10 passed**, with no browser console errors.
 - Container verification: `docker build` succeeds; `docker compose up -d` passes its healthcheck; `docker exec breachlab node scripts/verify-labs.js` passes **30 / 30** inside the container; OAuth and CSRF flows were also exercised through remapped public ports; `deploy/Caddyfile` passes `caddy validate`.
 - Visual QA: the design-taste `inspect.mjs --app` checker was run at 1440 / 768 / 390 px on every main page; final results are 0 FAIL and 0 WARN across all inspected pages. The remaining `lint.mjs --app` notes are deliberate stylesheet decisions (monospace for numbers/IDs, modal shadow, focus ring and milestone numbering).
 - Note: the automated checks and test labels are written in Chinese, matching the in-app language.

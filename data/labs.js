@@ -442,8 +442,8 @@ const LABS = [
     cwe: 'CWE-352',
     severity: '中危',
     impact: '攻击者可诱导已登录用户执行非本意操作，例如修改邮箱后通过找回密码接管账号。',
-    remediation: '为状态变更请求添加不可预测的 CSRF Token 并校验；校验 Origin / Referer；Cookie 设置 SameSite=Lax 或 Strict；敏感操作要求二次认证。',
-    evidence: '在已登录会话中打开攻击页面，表单自动 POST 到 /api/account/email，邮箱被改为 attacker@evil.test；/account 页面显示 csrfDone 标记与 flag。',
+    remediation: '为状态变更请求添加不可预测的 CSRF Token 并校验；校验 Origin / Referer。SameSite=Lax 只能拦截跨站 POST，无法防御同站不同子域/端口发起的 CSRF，只能作为纵深防御；敏感操作还要求二次认证。',
+    evidence: '在已登录会话中打开攻击页面，表单自动 POST 到 /api/account/email，邮箱被改为 attacker@evil.test；/account 页面显示 csrfDone 标记与 flag。直接在账号设置页正常修改邮箱不会触发关卡标记。',
     entryLabel: '打开攻击页面（需先登录靶场）',
     account: 'lin.xiao / welcome123（先在靶场登录）',
     hints: [
@@ -452,12 +452,13 @@ const LABS = [
       '等待页面提示“已提交”，回到 http://127.0.0.1:8401/account 查看邮箱与 flag。',
     ],
     solution: {
-      intro: 'CSRF 的本质是浏览器会自动携带目标站点的 Cookie。靶场控制台（8400）与靶场（8401）同主机不同端口，Cookie 不按端口隔离，因此可以被跨端口表单触发。',
+      intro: 'CSRF 的本质是浏览器会自动携带目标站点的 Cookie。靶场控制台（8400）与靶场（8401）同主机不同端口，属于“同站但跨源”，Cookie 不按端口隔离，SameSite=Lax 也不会拦截同站表单，因此可以被跨端口表单触发。',
       steps: [
         '先登录 http://127.0.0.1:8401/login（lin.xiao / welcome123）。',
         '在同一个浏览器新标签页打开 http://127.0.0.1:8400/lab/csrf-attacker.html。',
         '页面内隐藏 iframe 中的表单会自动提交到 /api/account/email，把邮箱改为 attacker@evil.test。',
         '回到 http://127.0.0.1:8401/account，页面会显示已改绑邮箱与 flag。',
+        '注意：直接在账号设置页正常修改邮箱不会触发关卡标记；必须由攻击页的跨站表单提交，才会被判定为 CSRF 利用。',
       ],
       commands: [
         { label: '浏览器访问顺序', code: R`1) http://127.0.0.1:8401/login  登录 lin.xiao / welcome123

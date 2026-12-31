@@ -591,7 +591,8 @@ function accountPage(user, session) {
           event.preventDefault();
           fetch('/api/account/email', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            // 正常页面请求带上的 UI 标记，只用于区分关卡取证来源；它不构成 CSRF 防护（表单仍可无标记提交）。
+            headers: { 'Content-Type': 'application/json', 'X-Sp-Client': 'account-ui' },
             body: JSON.stringify({ email: document.getElementById('email').value })
           }).then(function (r) { return r.json(); }).then(function (json) {
             if (json.ok) { location.reload(); }
@@ -1337,7 +1338,10 @@ function createTargetServer(options = {}) {
         const changed = email !== user.email;
         if (changed) {
           db.prepare('UPDATE users SET email = ? WHERE id = ?').run(email, user.id);
-          auth.session.csrfDone = true;
+          // 关卡取证标记：只有不带账号页 UI 标记的请求才视为 CSRF 利用（跨站表单无法设置自定义请求头）。
+          // 邮箱改绑本身仍然成功，漏洞没有被修复；真实修复需要 CSRF Token + Origin 校验。
+          const fromAccountUi = String(req.headers['x-sp-client'] || '') === 'account-ui';
+          auth.session.csrfDone = !fromAccountUi;
         }
         return sendJson(res, 200, { ok: true, changed, email });
       }

@@ -72,13 +72,13 @@ Payload 取决于输入最终落在 HTML 的哪个位置：
 
 ### 靶场：CSRF 悄悄改绑邮箱
 
-靶场账号中心的 `/api/account/email` 只检查会话 Cookie，不校验 CSRF Token 与 Origin。控制台的 `/lab/csrf-attacker.html` 内嵌一个自动提交的表单，登录 `lin.xiao` 后打开它，邮箱就会被改绑，随后 `/account` 页面会显示 flag。
+靶场账号中心的 `/api/account/email` 只检查会话 Cookie，不校验 CSRF Token 与 Origin。控制台的 `/lab/csrf-attacker.html` 内嵌一个自动提交的表单，登录 `lin.xiao` 后打开它，邮箱就会被改绑，随后 `/account` 页面会显示 flag。控制台与靶场属于“同站但跨源”（本地为同主机不同端口），所以 `SameSite=Lax` 不会拦截这次跨源 POST；直接在账号设置页正常修改邮箱也不会触发关卡标记，必须由攻击页的跨站表单完成。
 
 ### 防御要点
 
-- 为状态变更请求添加 **CSRF Token**，服务端严格校验；Token 放在表单隐藏字段或自定义请求头中。
+- 为状态变更请求添加 **CSRF Token**，服务端严格校验；Token 放在表单隐藏字段或自定义请求头中。跨站表单无法读取 Token，也无法设置自定义请求头，这是最核心的防线。
 - 校验 `Origin` / `Referer`（作为纵深防御，而非唯一措施）。
-- Cookie 设置 `SameSite=Lax` 或 `Strict`；注意 `Lax` 仍允许顶层 GET 导航携带 Cookie，因此 GET 不应执行状态变更。
+- Cookie 设置 `SameSite=Lax` 或 `Strict`；注意 `Lax` 只拦截跨站请求，无法防御**同站不同子域/端口**发起的 CSRF（本靶场正是这种情况），因此它不能替代 CSRF Token。另外 `Lax` 仍允许顶层 GET 导航携带 Cookie，GET 不应执行状态变更。
 - 敏感操作（改密码、改邮箱、支付）要求重新认证或二次确认。
 - 避免通过 GET 执行写操作。
 

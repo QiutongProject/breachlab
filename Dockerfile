@@ -1,15 +1,11 @@
 # 断界 BreachLab · 单容器镜像（控制台 8400 + 漏洞靶场 8401）
-FROM node:24-bookworm-slim
+# Alpine 自带 BusyBox ping（命令注入关卡使用）与 ca-certificates（出站 HTTPS）。
+FROM node:24-alpine
 
 ENV NODE_ENV=production \
     PORT=8400 \
     TARGET_PORT=8401 \
     BIND_HOST=0.0.0.0
-
-# 命令注入关卡使用 ping；ca-certificates 供需要出站 HTTPS 的扩展场景使用
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends iputils-ping ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
