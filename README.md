@@ -7,6 +7,7 @@ A **local penetration-testing training range** covering every level from beginne
 - Console: `http://127.0.0.1:8400`
 - Vulnerable target (a simulated company portal, "Starport Tech"): `http://127.0.0.1:8401`
 - Every service binds to `127.0.0.1` only. There are no runtime npm dependencies; `playwright-core` is used by the browser tests only.
+- Release history: [CHANGELOG.md](CHANGELOG.md).
 
 ## What's included
 
