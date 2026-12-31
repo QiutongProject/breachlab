@@ -2,7 +2,7 @@
 
 [English (default)](README.md) | **简体中文**
 
-从初学到专业全等级覆盖的**本地渗透测试实训靶场**。它把“课程指南 → 分层靶场 → 工具速查 → 实战项目 → 报告工坊”串成一个闭环：启动后即可在本机完成 28 个真实可打的漏洞关卡、学习 19 篇指南、推进 11 个实战项目，并导出可交付的 Markdown 渗透测试报告。
+从初学到专业全等级覆盖的**本地渗透测试实训靶场**。它把“课程指南 → 分层靶场 → 工具速查 → 实战项目 → 报告工坊”串成一个闭环：启动后即可在本机完成 28 个真实可打的漏洞关卡、学习 18 篇指南、完成独立的 Python 脚本学习模块、推进 11 个实战项目，并导出可交付的 Markdown 渗透测试报告。
 
 - 控制台：`http://127.0.0.1:8400`
 - 漏洞靶场（模拟企业门户“星港科技”）：`http://127.0.0.1:8401`
@@ -14,11 +14,11 @@
 | 模块 | 数量 | 说明 |
 | --- | ---: | --- |
 | 内置关卡 | 28 | 4 个等级 × 7 关，覆盖 10 个能力分类，100–500 XP/关，共 7,750 XP |
-| 内置指南 | 19 篇 | 约 5 万字，从 HTTP 基础、Python 脚本到内网、云原生、移动端与报告写作 |
+| 内置指南 | 18 篇 | 约 4.4 万字，从 HTTP 基础到内网、云原生、移动端与报告写作 |
+| Python 脚本模块 | 10 课时 | 独立入口（`#/python`）、独立目录与进度跟踪，10 个可运行脚本，20 XP/课时 |
 | 实战项目 | 11 个 | 44 个里程碑，内置靶场与扩展环境结合，共 1,100 XP |
-| Python 教学脚本 | 10 个 | 信息收集、SQLi/盲注、JWT、并发竞态、SSRF、OAuth、CSRF、反序列化与网关绕过 |
 | 工具速查 | 38 条 | 侦察、Web、认证口令、后渗透、移动逆向、云原生与 Payload 速查 |
-| 学习激励 | 6 级军衔 | 见习探员 → 初级安全工程师 → 渗透测试工程师 → 高级渗透测试工程师 → 安全专家 → 首席安全顾问（总经验 9,230 XP） |
+| 学习激励 | 6 级军衔 | 见习探员 → 初级安全工程师 → 渗透测试工程师 → 高级渗透测试工程师 → 安全专家 → 首席安全顾问（总经验 9,410 XP） |
 
 ### 四个等级
 
@@ -64,7 +64,7 @@
 
 每关包含：任务简报、目标、入口与演示账号、三层提示、完整解题思路（含可复制命令）、Flag 提交、笔记、OWASP/CWE 映射、影响与修复建议、关联指南与工具。Flag 只保存在服务端，前端接口不会下发。
 
-### 19 篇内置指南
+### 18 篇内置指南
 
 | 编号 | 指南 | 等级 | 核心内容 |
 | ---: | --- | --- | --- |
@@ -86,7 +86,6 @@
 | 16 | 报告、评级与职业路径 | L4 | 六段式发现、CVSS、修复建议、攻击链叙事、职业成长 |
 | 17 | OWASP Top 10 2021 对照手册 | L2 | 十类风险 × 代表关卡 × 测试提示 × 修复 |
 | 18 | 工具链与命令速查 | L2 | 按阶段选工具、curl/Burp 工作流、自动化边界、脚本能力 |
-| 19 | Python 渗透脚本编写实战 | L2 | requests 会话、信息收集自动化、UNION/布尔盲注、JWT 伪造、并发竞态、SSRF/OAuth 链、CSRF PoC、原始路径与脚本工程化 |
 
 ### 11 个实战项目
 
@@ -140,9 +139,11 @@ npm test              # 依次运行 verify 与 UI 两项（Python 测试单独�
 
 `npm run verify` 不会修改 `data/progress.json`：它使用随机端口与临时进度文件，测试结束后自动清理。
 
-## Python 渗透脚本教学
+## Python 脚本独立学习模块
 
-新增第 19 篇指南《Python 渗透脚本编写实战》、实战项目《Python 渗透脚本工坊》以及 **10 个可直接运行的脚本**（位于 `scripts/python/`），默认目标为本地靶场。需要 Python 3.9+，唯一第三方依赖是 `requests`：
+Python 脚本教学是**独立学习模块**，不混入通用指南：它有独立的侧边栏入口（**Python 脚本**，路由 `#/python`）、10 个课时的独立目录、按课时记录的进度（每课 20 XP）和关联靶场链接。知识库保持 18 篇指南；配套还有实战项目《Python 渗透脚本工坊》和 `scripts/python/` 下的 10 个可运行脚本。
+
+启动控制台时会自动检查 Python 运行时和 `requests` 依赖，把结果写入启动日志、`/healthz` 以及模块页面的环境面板；检测失败时会在启动日志与页面中给出安装命令，课时内容仍可阅读。模块页面的“重新检查”按钮（或 `/api/python/status`）可以重新执行检查。脚本默认目标为本地靶场，需要 Python 3.9+，唯一第三方依赖是 `requests`：
 
 ```bash
 python -m venv .venv
@@ -258,11 +259,14 @@ breachlab/
 │   ├── projects.js               # 11 个实战项目与 44 个里程碑
 │   ├── tools.js                  # 38 条工具命令与 Payload 速查
 │   └── progress.json             # 学习进度（首次运行时生成）
-├── content/guides/*.md           # 19 篇 Markdown 指南（加载时渲染为 HTML）
+├── content/guides/*.md           # 18 篇 Markdown 指南（加载时渲染为 HTML）
+├── content/python/*.md           # 10 个独立 Python 课时页面（不属于通用指南）
 ├── lib/
 │   ├── markdown.js               # 轻量 Markdown 渲染器（代码块、表格、目录）
 │   ├── guides.js                 # 指南加载与 frontmatter 解析
-│   ├── progress.js               # 进度/XP/军衔/项目/报告状态
+│   ├── python-module.js          # Python 独立模块的课时加载与目录
+│   ├── python-env.js             # 启动时检查 Python 与 requests
+│   ├── progress.js               # 进度/XP/军衔/项目/Python/报告状态
 │   └── report.js                 # Markdown 报告生成
 ├── labs/target/
 │   ├── server.js                 # 星港科技漏洞靶场（全部 28 个关卡的实现）
@@ -332,15 +336,15 @@ docker compose -f docker-compose.external.yml --profile external up -d
 docker compose -f docker-compose.external.yml --profile external down
 ```
 
-AD、Kubernetes 与移动端项目需要自行准备隔离环境，具体参考项目详情页给出的官方链接（GOAD、Kubernetes Goat、InsecureShop / AndroGoat / DIVA）。这些扩展环境不影响内置 28 关、19 篇指南与报告工坊的完整使用。
+AD、Kubernetes 与移动端项目需要自行准备隔离环境，具体参考项目详情页给出的官方链接（GOAD、Kubernetes Goat、InsecureShop / AndroGoat / DIVA）。这些扩展环境不影响内置 28 关、18 篇指南、Python 脚本模块与报告工坊的完整使用。
 
 ## 验证与测试
 
-- `npm run verify`：启动隔离端口的完整服务，逐个执行 **28 个关卡的真实利用链**并提交 flag；随后验证 bootstrap 不泄露 flag、指南接口与目录、已读/里程碑/笔记、报告保存与 Markdown 导出（28 条发现、包含测试人员、不包含任何真实 flag）、XP 合计 7,795（28 关满分 + 1 篇指南 + 1 个里程碑）与最高军衔。
-- `npm run test:ui`：用 `playwright-core` 驱动本机 Chrome，覆盖总览 → 关卡搜索/筛选 → 关卡详情（提示、错误 flag、正确 flag、完成弹窗、笔记）→ 指南加载与已读 → 工具搜索/分类 → 项目里程碑 → 报告编辑/保存/下载 → 设置改名/重置 → 真实浏览器 CSRF 流程（账号页正常改邮箱不得触发关卡标记；攻击页跨源表单改绑后才显示 flag）→ 手机视口折叠导航与无横向溢出。
+- `npm run verify`：启动隔离端口的完整服务，逐个执行 **28 个关卡的真实利用链**并提交 flag；随后验证 bootstrap 不泄露 flag、指南接口与目录、独立 Python 模块（10 课时、课时接口、环境状态）、Python/指南/里程碑/笔记进度、报告保存与 Markdown 导出（28 条发现、包含测试人员、不包含任何真实 flag）、XP 合计 7,795（28 关满分 + 1 篇指南 + 1 个里程碑）与最高军衔。
+- `npm run test:ui`：用 `playwright-core` 驱动本机 Chrome，覆盖总览 → 关卡搜索/筛选 → 关卡详情（提示、错误 flag、正确 flag、完成弹窗、笔记）→ 指南加载与已读 → 独立 Python 模块（侧边栏入口、10 课时目录、环境面板、课时正文、标记完成与进度）→ 工具搜索/分类 → 项目里程碑 → 报告编辑/保存/下载 → 设置改名/重置 → 真实浏览器 CSRF 流程（账号页正常改邮箱不得触发关卡标记；攻击页跨源表单改绑后才显示 flag）→ 手机视口折叠导航与无横向溢出。
 - `npm run test:python`：在隔离靶场上依次运行 `scripts/python/` 下的 10 个脚本，核对每个脚本能从响应中提取出对应关卡的 flag（需要 Python 3.9+ 与 `requests`）。
-- 当前验证结果：`verify-labs.js` **30 / 30 通过**；`ui-smoke.js` **10 / 10 通过**，无浏览器控制台错误；`verify-python.js` **10 / 10 通过**。
-- 容器验证：`docker build` 构建成功；`docker compose up -d` 健康检查通过；容器内执行 `node scripts/verify-labs.js` **30 / 30 通过**；通过端口重映射实际走通 OAuth 与 CSRF 关卡；`deploy/Caddyfile` 通过 `caddy validate`。
+- 当前验证结果：`verify-labs.js` **30 / 30 通过**；`ui-smoke.js` **11 / 11 通过**，无浏览器控制台错误；`verify-python.js` **10 / 10 通过**。
+- 容器验证：`docker build` 构建成功；`docker compose up -d` 健康检查通过；容器内执行 `node scripts/verify-labs.js` **30 / 30 通过**；通过端口重映射实际走通 OAuth 与 CSRF 关卡；`deploy/Caddyfile` 通过 `caddy validate`。容器内没有 Python 运行时，启动检查会提示未就绪，模块页面显示安装指引，但课时仍可正常阅读。
 - 视觉检查：使用 design-taste 的 `inspect.mjs --app` 在 1440 / 768 / 390 三个宽度检查全部主要页面；最终各页面 0 FAIL。`lint.mjs --app` 的剩余提示为样式表设计决定（数字/ID 使用等宽字体、弹窗阴影、焦点环与里程碑序号），已确认可保留。
 
 ## 安全边界与注意事项

@@ -2,7 +2,7 @@
 
 **English (default)** | [简体中文](README.zh-CN.md)
 
-A **local penetration-testing training range** covering every level from beginner to professional. It connects guided reading, layered labs, command references, capstone projects and a report workshop into one loop: start it locally, work through 28 realistic vulnerable challenges, study 19 guides, complete 11 hands-on projects, and export a deliverable Markdown penetration-testing report.
+A **local penetration-testing training range** covering every level from beginner to professional. It connects guided reading, layered labs, command references, capstone projects and a report workshop into one loop: start it locally, work through 28 realistic vulnerable challenges, study 18 guides, complete the independent Python scripting module and 11 hands-on projects, and export a deliverable Markdown penetration-testing report.
 
 - Console: `http://127.0.0.1:8400`
 - Vulnerable target (a simulated company portal, "Starport Tech"): `http://127.0.0.1:8401`
@@ -14,11 +14,11 @@ A **local penetration-testing training range** covering every level from beginne
 | Module | Count | Details |
 | --- | ---: | --- |
 | Built-in labs | 28 | 4 levels × 7 labs, 10 skill categories, 100–500 XP each, 7,750 XP total |
-| Guides | 19 | About 50,000 Chinese characters, from HTTP basics and Python scripting to Active Directory, cloud-native, mobile and reporting |
+| Guides | 18 | About 44,000 Chinese characters, from HTTP basics to Active Directory, cloud-native, mobile and reporting |
+| Python scripting module | 10 lessons | Independent entry (`#/python`), own catalog and progress tracking, 10 runnable scripts, 20 XP per lesson |
 | Capstone projects | 11 | 44 milestones, combining built-in labs with optional external ranges, 1,100 XP total |
-| Python teaching scripts | 10 | Runnable scripts covering recon, SQLi, blind SQLi, JWT, race conditions, SSRF, OAuth, CSRF, deserialization and gateway bypass |
 | Command reference | 38 | Recon, web, auth/passwords, post-exploitation, mobile/RE, cloud-native and payload cheat sheets |
-| Progression | 6 ranks | Trainee → Junior Security Engineer → Penetration Tester → Senior Penetration Tester → Security Expert → Principal Security Consultant (9,230 XP total) |
+| Progression | 6 ranks | Trainee → Junior Security Engineer → Penetration Tester → Senior Penetration Tester → Security Expert → Principal Security Consultant (9,410 XP total) |
 
 The built-in guides and in-app UI are in Simplified Chinese; this English README mirrors the Chinese README so English-speaking users can understand, run and extend the project.
 
@@ -66,7 +66,7 @@ The built-in guides and in-app UI are in Simplified Chinese; this English README
 
 Every lab includes a mission brief, objectives, entry point and demo account, three progressive hints, a complete walkthrough with copyable commands, flag submission, personal notes, OWASP/CWE mapping, impact and remediation, plus related guides and tools. Flags are kept on the server and are never sent to the browser.
 
-### The 19 guides
+### The 18 guides
 
 | No. | Guide | Level | Topics |
 | ---: | --- | --- | --- |
@@ -88,7 +88,6 @@ Every lab includes a mission brief, objectives, entry point and demo account, th
 | 16 | Reporting, scoring and career paths | L4 | Six-part findings, CVSS, remediation, attack-chain narrative, career growth |
 | 17 | OWASP Top 10 2021 field manual | L2 | Ten categories × representative labs × testing tips × fixes |
 | 18 | Toolchain and command reference | L2 | Choosing tools by phase, curl/Burp workflow, automation boundaries, scripting |
-| 19 | Python penetration scripting in practice | L2 | requests sessions, recon automation, UNION/boolean blind SQLi, JWT forging, race conditions, SSRF/OAuth chains, CSRF PoC, raw-path requests and script engineering |
 
 ### The 11 capstone projects
 
@@ -140,9 +139,11 @@ npm test              # run verify + UI suites (Python suite is separate)
 
 `npm run verify` never touches `data/progress.json`: it uses random ports and a temporary progress file, then cleans up.
 
-## Python penetration scripting
+## Python scripting learning module
 
-A dedicated guide (No. 19, **Python penetration scripting in practice**), a capstone project (**Python penetration scripting workshop**) and **10 runnable scripts** teach how to turn manual findings into reproducible tooling. The scripts live in `scripts/python/` and target the local range by default.
+Python scripting is a **separate learning module**, not part of the general guides. It has its own sidebar entry (**Python 脚本**, route `#/python`), its own 10-lesson catalog, per-lesson progress tracking (20 XP each) and related-lab links. The knowledge base keeps its 18 guides; a capstone project (**Python penetration scripting workshop**) and **10 runnable scripts** under `scripts/python/` accompany the module.
+
+When the console starts, it automatically checks the Python runtime and the `requests` dependency, logs the result, and exposes it to the UI (`Python 脚本` → environment panel) and `/healthz`. If Python is missing or too old, or `requests` is absent, the startup log and the module page show exact installation commands; reading the lessons still works. Click **重新检查** on the module page (or call `/api/python/status`) to re-run the check. The scripts live in `scripts/python/` and target the local range by default.
 
 ```bash
 python -m venv .venv
@@ -258,11 +259,14 @@ breachlab/
 │   ├── projects.js               # 11 projects and 44 milestones
 │   ├── tools.js                  # 38 tool commands and payload cheat sheets
 │   └── progress.json             # learning progress (created on first run, gitignored)
-├── content/guides/*.md           # 19 Markdown guides rendered at load time
+├── content/guides/*.md           # 18 Markdown guides rendered at load time
+├── content/python/*.md           # 10 independent Python lesson pages (not part of guides)
 ├── lib/
 │   ├── markdown.js               # lightweight Markdown renderer (code, tables, TOC)
 │   ├── guides.js                 # guide loading and frontmatter parsing
-│   ├── progress.js               # progress/XP/ranks/projects/report state
+│   ├── python-module.js          # independent Python module loader/catalog
+│   ├── python-env.js             # startup check for Python + requests
+│   ├── progress.js               # progress/XP/ranks/projects/Python/report state
 │   └── report.js                 # Markdown report generator
 ├── labs/target/
 │   ├── server.js                 # Starport Tech vulnerable portal (all 28 labs)
@@ -332,15 +336,15 @@ docker compose -f docker-compose.external.yml --profile external up -d
 docker compose -f docker-compose.external.yml --profile external down
 ```
 
-The Active Directory, Kubernetes and mobile projects require isolated environments of your own; see the official links in each project page (GOAD, Kubernetes Goat, InsecureShop / AndroGoat / DIVA). These external ranges are not required for the built-in 28 labs, 19 guides or the report workshop.
+The Active Directory, Kubernetes and mobile projects require isolated environments of your own; see the official links in each project page (GOAD, Kubernetes Goat, InsecureShop / AndroGoat / DIVA). These external ranges are not required for the built-in 28 labs, 18 guides, Python scripting module or the report workshop.
 
 ## Verification and tests
 
-- `npm run verify`: starts an isolated instance and executes the **real exploit chain for all 28 labs**, then submits each flag. It also checks that `/api/bootstrap` leaks no flags, the guide API and table of contents, lesson/milestone/note state, report saving, Markdown export (28 findings, tester included, no real flag values), total XP of 7,795 (all labs + one guide + one milestone), and the top rank.
-- `npm run test:ui`: drives a local Chrome with `playwright-core` through Overview → lab search/filter → lab detail (hints, wrong flag, correct flag, completion dialog, notes) → guide loading and mark-as-read → tool search/category switch → project milestone → report edit/save/download → settings rename/reset → real browser CSRF flow (a normal account-page email change must not mark the lab; the attacker page's cross-origin form changes the email and reveals the flag) → mobile navigation drawer and no horizontal overflow.
+- `npm run verify`: starts an isolated instance and executes the **real exploit chain for all 28 labs**, then submits each flag. It also checks that `/api/bootstrap` leaks no flags, the guide API and table of contents, the independent Python module (10 lessons, lesson API and environment status), Python/guide/milestone/note progress, report saving, Markdown export (28 findings, tester included, no real flag values), total XP of 7,795 (all labs + one guide + one milestone), and the top rank.
+- `npm run test:ui`: drives a local Chrome with `playwright-core` through Overview → lab search/filter → lab detail (hints, wrong flag, correct flag, completion dialog, notes) → guide loading and mark-as-read → independent Python module (entry, 10-lesson catalog, environment panel, lesson content, marking complete and progress) → tool search/category switch → project milestone → report edit/save/download → settings rename/reset → real browser CSRF flow (a normal account-page email change must not mark the lab; the attacker page's cross-origin form changes the email and reveals the flag) → mobile navigation drawer and no horizontal overflow.
 - `npm run test:python`: starts an isolated range and runs all 10 scripts under `scripts/python/`, checking that each expected lab flag is extracted (requires Python 3.9+ and `requests`).
-- Latest local results: `verify-labs.js` **30 / 30 passed**; `ui-smoke.js` **10 / 10 passed**, with no browser console errors; `verify-python.js` **10 / 10 passed**.
-- Container verification: `docker build` succeeds; `docker compose up -d` passes its healthcheck; `docker exec breachlab node scripts/verify-labs.js` passes **30 / 30** inside the container; OAuth and CSRF flows were also exercised through remapped public ports; `deploy/Caddyfile` passes `caddy validate`.
+- Latest local results: `verify-labs.js` **30 / 30 passed**; `ui-smoke.js` **11 / 11 passed**, with no browser console errors; `verify-python.js` **10 / 10 passed**.
+- Container verification: `docker build` succeeds; `docker compose up -d` passes its healthcheck; `docker exec breachlab node scripts/verify-labs.js` passes **30 / 30** inside the container; OAuth and CSRF flows were also exercised through remapped public ports; `deploy/Caddyfile` passes `caddy validate`. Inside the container, the startup log reports that Python is unavailable (the image has no Python runtime); the module page shows setup hints while lessons remain readable.
 - Visual QA: the design-taste `inspect.mjs --app` checker was run at 1440 / 768 / 390 px on every main page; final results are 0 FAIL and 0 WARN across all inspected pages. The remaining `lint.mjs --app` notes are deliberate stylesheet decisions (monospace for numbers/IDs, modal shadow, focus ring and milestone numbering).
 - Note: the automated checks and test labels are written in Chinese, matching the in-app language.
 

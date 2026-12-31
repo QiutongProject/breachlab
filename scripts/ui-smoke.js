@@ -185,6 +185,30 @@ async function main() {
       await page.screenshot({ path: path.join(SHOTS_DIR, '04-guide.png') });
     });
 
+    await step('Python 脚本模块：独立入口、目录、环境检查与课时进度', async () => {
+      await page.locator('a.nav-link', { hasText: 'Python 脚本' }).click();
+      await page.waitForFunction(() => location.hash === '#/python');
+      await page.waitForSelector('.python-lesson-list');
+      if ((await page.locator('.python-lesson-row').count()) !== 10) throw new Error('Python 模块课时目录应有 10 项');
+      if ((await page.locator('.python-env').count()) !== 1) throw new Error('Python 模块缺少运行环境检查面板');
+      await page.locator('.python-lesson-row').first().click();
+      await page.waitForFunction(() => location.hash === '#/python/recon');
+      await page.waitForSelector('.guide-article .guide-head h1');
+      await page.waitForSelector('.python-nav-list .python-nav-item');
+      const title = await page.locator('.guide-article .guide-head h1').innerText();
+      if (!title.includes('信息收集')) throw new Error(`Python 课时标题不正确：${title}`);
+      await page.locator('.guide-foot button[data-action="toggle-python"]').click();
+      await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).state.stats.pythonDone === 1);
+      const xp = await page.evaluate(async () => (await (await fetch('/api/state')).json()).state.xp);
+      if (xp !== 140) throw new Error(`完成 Python 课时后 XP 应为 140，实际 ${xp}`);
+      await page.goto(`${BASE}/#/python`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.python-lesson-list');
+      if ((await page.locator('.python-lesson-row .pill-positive').count()) !== 1) throw new Error('Python 课目录未显示完成状态');
+      const progressText = await page.locator('.python-progress .rank-progress-meta').innerText();
+      if (!progressText.includes('1 / 10')) throw new Error(`Python 模块进度不正确：${progressText}`);
+      await page.screenshot({ path: path.join(SHOTS_DIR, '04b-python-module.png') });
+    });
+
     await step('工具速查：默认分类、搜索与分类切换', async () => {
       await page.locator('a.nav-link', { hasText: '工具速查' }).click();
       await page.waitForFunction(() => location.hash === '#/tools');
@@ -215,7 +239,7 @@ async function main() {
       const progText = await page.locator('.project-progress-line').innerText();
       if (!progText.includes('25%')) throw new Error(`里程碑进度应为 25%，实际「${progText}」`);
       const xp = await page.evaluate(async () => (await (await fetch('/api/state')).json()).state.xp);
-      if (xp !== 145) throw new Error(`完成里程碑后 XP 应为 145，实际 ${xp}`);
+      if (xp !== 165) throw new Error(`完成里程碑后 XP 应为 165，实际 ${xp}`);
       await page.screenshot({ path: path.join(SHOTS_DIR, '06-project.png') });
     });
 
@@ -256,7 +280,7 @@ async function main() {
       await page.waitForFunction(() => location.hash === '#/overview');
       await page.waitForFunction(async () => {
         const data = await (await fetch('/api/state')).json();
-        return data.state.xp === 0 && data.state.stats.labsSolved === 0;
+        return data.state.xp === 0 && data.state.stats.labsSolved === 0 && data.state.stats.pythonDone === 0;
       });
       const sidebarName = await page.locator('.profile-name').innerText();
       if (sidebarName !== '测试学员') throw new Error('重置后个人名称不应被清空');

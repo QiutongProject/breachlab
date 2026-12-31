@@ -1,6 +1,6 @@
 # BreachLab · Python 渗透脚本教学
 
-配套指南：[Python 渗透脚本编写实战](../../content/guides/python-scripting.md)
+配套教学：Python 脚本独立学习模块（控制台 `#/python`，课时内容位于 [`content/python/`](../../content/python/)，不属于通用知识库指南）
 配套项目：Python 渗透脚本工坊（控制台 `#/projects` 中查看）
 
 这些脚本只针对本地/已授权靶场，默认目标是 `http://127.0.0.1:8401`。每个脚本都带 `--base-url`，部署到服务器后可指向实际靶场地址。

@@ -369,7 +369,7 @@ const PROJECTS = [
       '形成参数化、可重试、可审计的脚本工程习惯',
     ],
     scope: ['本地靶场 http://127.0.0.1:8401 与 scripts/python 中的 10 个教学脚本', '不修改靶场源码来绕过题目，不以未授权目标测试'],
-    prerequisites: ['完成 L2 关卡 sqli-union、blind-sqli、jwt-weak、race-coupon', '阅读指南《Python 渗透脚本编写实战》并安装 requests'],
+    prerequisites: ['完成 L2 关卡 sqli-union、blind-sqli、jwt-weak、race-coupon', '完成 Python 脚本模块的 SQLi 盲注与 JWT 课时，并安装 requests'],
     milestones: [
       { id: 'm1', title: '请求封装与信息收集', detail: '运行 01_recon.py，理解 robots/备份/调试头/JS 密钥四个发现点；阅读 common.py，说明 argparse 与 Session 的作用。' },
       { id: 'm2', title: '注入与认证自动化', detail: '依次运行 02_sqli_union.py、03_sqli_blind.py、04_jwt_forge.py，记录盲注请求次数与 JWT 伪造的关键字段。' },
@@ -384,7 +384,7 @@ const PROJECTS = [
       { name: '报告可复现性', weight: 20, desc: '报告是否包含目标、命令、前置条件、结果与安全边界。' },
     ],
     labs: ['recon-backup', 'http-debug', 'js-secret', 'sqli-union', 'blind-sqli', 'jwt-weak', 'jwt-kid', 'race-coupon', 'ssrf-cloud', 'oauth-redirect', 'deserialization', 'gateway-bypass'],
-    guides: ['python-scripting', 'toolbox', 'reporting'],
+    guides: ['toolbox', 'reporting'],
     tools: ['curl', 'burp', 'sqlmap', 'jwt-tool'],
   },
 ];

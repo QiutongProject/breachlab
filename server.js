@@ -8,6 +8,8 @@ const { LABS, LEVELS } = require('./data/labs');
 const { PROJECTS } = require('./data/projects');
 const { TOOLS, TOOL_CATEGORIES } = require('./data/tools');
 const { loadGuides, guideMeta, getGuide } = require('./lib/guides');
+const { modulePayload, pythonMeta, getPythonLesson, loadPythonLessons } = require('./lib/python-module');
+const { checkPythonEnvironment } = require('./lib/python-env');
 const progress = require('./lib/progress');
 const { buildMarkdown } = require('./lib/report');
 const { createTargetServer } = require('./labs/target/server');
@@ -16,7 +18,7 @@ const PORT = Number(process.env.PORT || 8400);
 const TARGET_PORT = Number(process.env.TARGET_PORT || 8401);
 const BIND_HOST = process.env.BIND_HOST || '127.0.0.1';
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 
 function normalizeBaseUrl(value, fallback) {
   const raw = String(value || fallback || '').trim();
@@ -32,6 +34,12 @@ function normalizeBaseUrl(value, fallback) {
 const CONTROL_BASE = normalizeBaseUrl(process.env.CONTROL_PUBLIC_URL, `http://127.0.0.1:${PORT}`);
 const TARGET_BASE = normalizeBaseUrl(process.env.TARGET_PUBLIC_URL, `http://127.0.0.1:${TARGET_PORT}`);
 const TARGET_INTERNAL_BASE = normalizeBaseUrl(process.env.TARGET_INTERNAL_URL, `http://127.0.0.1:${TARGET_PORT}`);
+
+let pythonEnvCache = null;
+function getPythonEnv(refresh = false) {
+  if (refresh || !pythonEnvCache) pythonEnvCache = checkPythonEnvironment();
+  return pythonEnvCache;
+}
 
 // 把内容里的本地默认地址替换为部署时对外公布的地址。
 // SSRF 的 url= 参数与 Payload 速查里的 /internal/ 目标必须留在容器内部；其他 curl 地址改为对外地址。
@@ -125,6 +133,8 @@ function publicLab(lab) {
 function bootstrapPayload() {
   const state = progress.getPublicState();
   const guides = loadGuides();
+  const pythonLessons = loadPythonLessons();
+  const pythonEnv = getPythonEnv();
   return rewriteDeep({
     product: {
       name: '断界',
@@ -139,6 +149,7 @@ function bootstrapPayload() {
     levels: LEVELS,
     labs: LABS.map(publicLab),
     guides: guides.map(guideMeta),
+    pythonModule: { ...modulePayload(), env: pythonEnv },
     projects: PROJECTS,
     tools: TOOLS,
     toolCategories: TOOL_CATEGORIES,
@@ -149,7 +160,11 @@ function bootstrapPayload() {
       projectCount: PROJECTS.length,
       milestoneCount: PROJECTS.reduce((sum, p) => sum + p.milestones.length, 0),
       toolCount: TOOLS.length,
-      totalXp: state.stats.labsPointsTotal + guides.length * progress.POINTS.lesson + PROJECTS.reduce((sum, p) => sum + p.milestones.length, 0) * progress.POINTS.milestone,
+      pythonLessonCount: pythonLessons.length,
+      totalXp: state.stats.labsPointsTotal
+        + guides.length * progress.POINTS.lesson
+        + pythonLessons.length * progress.POINTS.python
+        + PROJECTS.reduce((sum, p) => sum + p.milestones.length, 0) * progress.POINTS.milestone,
     },
   });
 }
@@ -194,6 +209,17 @@ async function handleApi(req, res, pathname, url) {
     return sendJson(res, 200, { controlBase: CONTROL_BASE, targetBase: TARGET_BASE });
   }
 
+  if (method === 'GET' && pathname === '/api/python/status') {
+    return sendJson(res, 200, { ok: true, pythonEnv: getPythonEnv(true) });
+  }
+
+  if (method === 'GET' && pathname.startsWith('/api/python/')) {
+    const slug = decodeURIComponent(pathname.slice('/api/python/'.length));
+    const lesson = getPythonLesson(slug);
+    if (!lesson) return sendJson(res, 404, { error: 'Python 课时不存在' });
+    return sendJson(res, 200, rewriteDeep({ ...pythonMeta(lesson), html: lesson.html, toc: lesson.toc }));
+  }
+
   if (method === 'GET' && pathname.startsWith('/api/guides/')) {
     const slug = decodeURIComponent(pathname.slice('/api/guides/'.length));
     const guide = getGuide(slug);
@@ -210,6 +236,7 @@ async function handleApi(req, res, pathname, url) {
       targetBase: TARGET_BASE,
       targetPort: TARGET_PORT,
       bindHost: BIND_HOST,
+      pythonReady: getPythonEnv().ok,
     });
   }
 
@@ -245,6 +272,13 @@ async function handleApi(req, res, pathname, url) {
     const body = await readJson(req);
     const state = progress.setLesson(String(body.slug || ''), Boolean(body.done));
     if (!state) return sendJson(res, 404, { error: '指南不存在' });
+    return sendJson(res, 200, { ok: true, state });
+  }
+
+  if (method === 'POST' && pathname === '/api/progress/python') {
+    const body = await readJson(req);
+    const state = progress.setPythonDone(String(body.slug || ''), Boolean(body.done));
+    if (!state) return sendJson(res, 404, { error: 'Python 课时不存在' });
     return sendJson(res, 200, { ok: true, state });
   }
 
@@ -333,6 +367,7 @@ function listen(serverInstance, port) {
 async function main() {
   await listen(targetServer, TARGET_PORT);
   await listen(server, PORT);
+  const pythonEnv = getPythonEnv(true);
   console.log('');
   console.log('  断界 BreachLab · 渗透测试实训靶场');
   console.log('  ─────────────────────────────────────────────');
@@ -340,7 +375,14 @@ async function main() {
   console.log(`  控制台     ${CONTROL_BASE}`);
   console.log(`  漏洞靶场   ${TARGET_BASE}`);
   console.log(`  内部靶场   ${TARGET_INTERNAL_BASE}`);
-  console.log(`  关卡 ${LABS.length} 个 · 指南 ${loadGuides().length} 篇 · 项目 ${PROJECTS.length} 个 · 工具 ${TOOLS.length} 条`);
+  console.log(`  关卡 ${LABS.length} 个 · 指南 ${loadGuides().length} 篇 · Python 课时 ${loadPythonLessons().length} 个 · 项目 ${PROJECTS.length} 个 · 工具 ${TOOLS.length} 条`);
+  if (pythonEnv.ok) {
+    console.log(`  Python 环境检查通过：Python ${pythonEnv.version}（${pythonEnv.executable}）· requests ${pythonEnv.requestsVersion}`);
+  } else {
+    console.log('  Python 环境检查未通过：');
+    for (const hint of pythonEnv.hints) console.log(`    - ${hint}`);
+    console.log('    Python 脚本模块仍可阅读，但脚本命令需要先完成上述环境准备。');
+  }
   console.log('  按 Ctrl+C 停止服务');
   console.log('');
 }

@@ -500,15 +500,23 @@ async function verifyControlPlane() {
   const bootstrap = await readJson(await fetch(`${CB}/api/bootstrap`));
   expect(Array.isArray(bootstrap.labs) && bootstrap.labs.length === 28, 'bootstrap 关卡数量不是 28');
   expect(bootstrap.labs.every((lab) => !Object.prototype.hasOwnProperty.call(lab, 'flag')), 'bootstrap 泄露了 flag 字段');
-  expect(bootstrap.guides.length === 19, 'bootstrap 指南数量不是 19');
+  expect(bootstrap.guides.length === 18, 'bootstrap 指南数量不是 18');
   expect(bootstrap.projects.length === 11, 'bootstrap 项目数量不是 11');
-  expect(bootstrap.meta.totalXp === 9230, `总 XP 不是 9230：${bootstrap.meta.totalXp}`);
+  expect(bootstrap.meta.totalXp === 9410, `总 XP 不是 9410：${bootstrap.meta.totalXp}`);
   expect(bootstrap.projects.some((project) => project.id === 'p11-python-toolkit' && project.milestones.length === 4), 'Python 实战项目缺失');
+  expect(bootstrap.pythonModule && bootstrap.pythonModule.lessons.length === 10, 'Python 独立模块课时数量不是 10');
+  expect(bootstrap.pythonModule.lessons.every((lesson) => !Object.prototype.hasOwnProperty.call(lesson, 'html')), 'bootstrap 不应下发 Python 课时正文');
+  expect(bootstrap.pythonModule.env && typeof bootstrap.pythonModule.env.ok === 'boolean', 'Python 环境检查结果缺失');
+  expect(!bootstrap.guides.some((guide) => guide.slug === 'python-scripting'), 'Python 教学不应混入通用指南');
 
   const guide = await readJson(await fetch(`${CB}/api/guides/sql-injection`));
   expect(guide.html.includes('class="code-block"') && Array.isArray(guide.toc) && guide.toc.length > 5, '指南内容或目录未正确生成');
-  const pythonGuide = await readJson(await fetch(`${CB}/api/guides/python-scripting`));
-  expect(pythonGuide.html.includes('scripts/python/01_recon.py') && pythonGuide.toc.length >= 5, 'Python 脚本指南未正确生成');
+  const removedGuide = await fetch(`${CB}/api/guides/python-scripting`);
+  expect(removedGuide.status === 404, 'Python 教学不应再作为通用指南提供');
+  const pythonLesson = await readJson(await fetch(`${CB}/api/python/recon`));
+  expect(pythonLesson.html.includes('scripts/python/01_recon.py') && pythonLesson.toc.length >= 4, 'Python 独立课时内容未正确生成');
+  const pythonStatus = await readJson(await fetch(`${CB}/api/python/status`));
+  expect(pythonStatus.ok && typeof pythonStatus.pythonEnv.ok === 'boolean', 'Python 环境状态接口异常');
 
   console.log('\n[控制面] 附加功能验证');
   const lesson = await readJson(await fetch(`${CB}/api/progress/lesson`, {
@@ -525,6 +533,18 @@ async function verifyControlPlane() {
     body: JSON.stringify({ projectId, milestoneId, done: true }),
   }));
   expect(milestone.ok && milestone.state.stats.milestonesDone === 1, '项目里程碑完成失败');
+  const pythonProgress = await readJson(await fetch(`${CB}/api/progress/python`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ slug: 'recon', done: true }),
+  }));
+  expect(pythonProgress.ok && pythonProgress.state.stats.pythonDone === 1, 'Python 独立课时进度记录失败');
+  const pythonProgressUndo = await readJson(await fetch(`${CB}/api/progress/python`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ slug: 'recon', done: false }),
+  }));
+  expect(pythonProgressUndo.ok && pythonProgressUndo.state.stats.pythonDone === 0, 'Python 独立课时进度取消失败');
   const note = await readJson(await fetch(`${CB}/api/labs/sqli-login/note`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -546,7 +566,7 @@ async function verifyControlPlane() {
   expect(markdown.includes('自动验证脚本'), '导出报告缺少测试人员');
   const leakedFlags = Object.values(FLAGS).filter((flag) => markdown.includes(flag));
   expect(leakedFlags.length === 0, `导出报告泄露了真实 flag：${leakedFlags.join(', ')}`);
-  record('control-plane', true, `28 关进度、指南、里程碑、笔记、报告导出（${markdown.length} 字符）均正常`);
+  record('control-plane', true, `28 关进度、指南、Python 独立课时、里程碑、笔记、报告导出（${markdown.length} 字符）均正常`);
 
   const state = await readJson(await fetch(`${CB}/api/state`));
   const expectedXp = LABS.reduce((sum, lab) => sum + lab.points, 0) + 20 + 25;

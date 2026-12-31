@@ -1,5 +1,33 @@
 # Changelog
 
+## [2.1.0] - 2026-12-31
+
+### Changed
+
+- **Python scripting is now an independent learning module**, no longer mixed into the general knowledge base:
+  - New sidebar entry **Python 脚本** and route `#/python` with its own 10-lesson catalog and `#/python/:slug` lesson pages.
+  - 10 lesson pages moved to `content/python/*.md`; guide 19 was removed from `content/guides/` (knowledge base is back to 18 guides).
+  - Separate `state.python` progress map and `POST /api/progress/python` endpoint; each lesson awards 20 XP, total content XP is now 9,410.
+  - Module landing page shows module progress, lesson catalog, related-lab links, per-lesson completion and environment status.
+  - `GET /api/python/:slug` serves lesson content; `GET /api/python/status` re-runs the environment check.
+  - Project 11 references updated to point at the Python module instead of the removed guide.
+- **Automatic Python environment check at range startup**: console startup detects a Python 3.9+ interpreter (including project `.venv`) and the `requests` dependency, logs the result, exposes it in `/api/bootstrap`, `/healthz` (`pythonReady`) and the module UI, and shows installation hints if unavailable. The module page has a **重新检查** button.
+- `verify-labs.js` now asserts 18 guides, 10 Python lessons, 11 projects and 9,410 total XP, and verifies the Python progress endpoint; `ui-smoke.js` adds an 11th step for the independent Python module.
+- README and in-app docs updated for the independent module and startup check.
+
+### Migration note
+
+- Progress for the former `python-scripting` guide under `state.lessons` is no longer counted; Python lesson completion is tracked separately in `state.python`. Users who marked the old guide as read can re-mark the 10 new lessons in the Python module.
+
+### Verification
+
+- `npm run verify`: 30 / 30 passed.
+- `npm run test:ui`: 11 / 11 passed, no browser console errors.
+- `npm run test:python`: 10 / 10 passed.
+- `npm run verify` assertions: bootstrap reports 18 guides, 10 Python lessons, 11 projects and 9,410 XP; guide API for `python-scripting` returns 404.
+
+---
+
 ## [2.0.0] - 2026-12-31
 
 ### Major release

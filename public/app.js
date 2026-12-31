@@ -8,6 +8,7 @@
     data: null,
     route: { name: 'overview', id: null },
     guideCache: new Map(),
+    pythonCache: new Map(),
     ui: {
       sidebarOpen: false,
       labTab: 'all',
@@ -28,6 +29,9 @@
       labNoteMsg: '',
       loadingGuide: null,
       guideError: '',
+      loadingPython: null,
+      pythonError: '',
+      pythonEnvBusy: false,
       tocObserver: null,
       reportDirty: false,
       reportSavedAt: null,
@@ -103,6 +107,10 @@
     return S.data.guides.find((guide) => guide.slug === slug) || null;
   }
 
+  function getPythonLessonMeta(slug) {
+    return ((S.data.pythonModule && S.data.pythonModule.lessons) || []).find((lesson) => lesson.slug === slug) || null;
+  }
+
   function getProject(id) {
     return S.data.projects.find((project) => project.id === id) || null;
   }
@@ -117,6 +125,10 @@
 
   function isLessonRead(slug) {
     return Boolean(S.data && S.data.state.lessons[slug]);
+  }
+
+  function isPythonDone(slug) {
+    return Boolean(S.data && S.data.state.python && S.data.state.python[slug]);
   }
 
   function linkify(text) {
@@ -137,6 +149,7 @@
     overview: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     path: '<path d="M4 18c4.2 0 3.8-6 8-6s3.8-6 8-6"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="6" r="1.6"/>',
     terminal: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>',
+    code: '<polyline points="8 7 3 12 8 17"/><polyline points="16 7 21 12 16 17"/><line x1="14" y1="4.5" x2="10" y2="19.5"/>',
     folder: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/>',
     book: '<path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v17H7.5A2.5 2.5 0 0 0 5 21.5z"/><path d="M5 19a2.5 2.5 0 0 1 2.5-2.5H19"/>',
     tool: '<path d="M14.5 6.5a4 4 0 0 0-5.2 5.2L4 17l3 3 5.3-5.3a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.3-.7-.7-2.3z"/>',
@@ -237,6 +250,7 @@
     const head = parts[0] || 'overview';
     if (head === 'labs') return parts[1] ? { name: 'lab', id: parts[1] } : { name: 'labs', id: null };
     if (head === 'knowledge') return parts[1] ? { name: 'guide', id: parts[1] } : { name: 'knowledge', id: null };
+    if (head === 'python') return parts[1] ? { name: 'pythonLesson', id: parts[1] } : { name: 'python', id: null };
     if (head === 'projects') return parts[1] ? { name: 'project', id: parts[1] } : { name: 'projects', id: null };
     if (['overview', 'path', 'tools', 'report', 'settings'].includes(head)) return { name: head, id: null };
     return { name: 'overview', id: null };
@@ -245,6 +259,7 @@
   function navKey(route) {
     if (route.name === 'lab') return 'labs';
     if (route.name === 'guide') return 'knowledge';
+    if (route.name === 'pythonLesson') return 'python';
     if (route.name === 'project') return 'projects';
     return route.name;
   }
@@ -267,6 +282,10 @@
       S.ui.guideError = '';
       if (S.ui.loadingGuide && S.ui.loadingGuide !== route.id) S.ui.loadingGuide = null;
     }
+    if (route.name === 'pythonLesson') {
+      S.ui.pythonError = '';
+      if (S.ui.loadingPython && S.ui.loadingPython !== route.id) S.ui.loadingPython = null;
+    }
     if (route.name === 'report') {
       if (!S.data.state.report.date) S.data.state.report.date = todayStr();
     }
@@ -278,6 +297,7 @@
       ['path', '#/path', '学习路径', 'path', '学习'],
       ['labs', '#/labs', '靶场', 'terminal', '学习'],
       ['projects', '#/projects', '实战项目', 'folder', '学习'],
+      ['python', '#/python', 'Python 脚本', 'code', '学习'],
       ['knowledge', '#/knowledge', '知识库', 'book', '资源'],
       ['tools', '#/tools', '工具速查', 'tool', '资源'],
       ['report', '#/report', '报告工坊', 'report', '输出'],
@@ -1293,6 +1313,182 @@
     if (headings[0]) setActive(headings[0].id);
   }
 
+  // ───────────────────────────── Python 脚本模块 ─────────────────────────────
+
+  async function loadPythonLesson(slug) {
+    return api(`/api/python/${encodeURIComponent(slug)}`);
+  }
+
+  function pythonEnvPanelHtml() {
+    const mod = S.data.pythonModule;
+    const env = mod.env || {};
+    const ready = Boolean(env.ok);
+    const statusText = ready
+      ? `Python ${env.version} · requests ${env.requestsVersion}`
+      : env.pythonAvailable
+        ? `Python ${env.version} · requests 未就绪`
+        : '未检测到 Python';
+    const hints = (env.hints || []).map((hint) => `<li>${esc(hint)}</li>`).join('');
+    const executable = env.executable ? `<p class="panel-note mono python-env-exec">${esc(env.executable)}</p>` : '';
+    return `
+      <section class="panel python-env ${ready ? 'is-ok' : 'is-warn'}">
+        <div class="panel-head">
+          <div><h2 class="panel-title">运行环境</h2><span class="panel-sub">启动靶场时自动检查</span></div>
+          <div class="python-env-actions">
+            <span class="pill ${ready ? 'pill-positive' : 'pill-neutral'}">${ready ? '已就绪' : '需要配置'}</span>
+            <button class="btn btn-secondary btn-sm" type="button" data-action="refresh-python-env" ${S.ui.pythonEnvBusy ? 'disabled' : ''}>${icon('refresh', 13)}${S.ui.pythonEnvBusy ? '检查中…' : '重新检查'}</button>
+          </div>
+        </div>
+        <div class="python-env-grid">
+          <div><span class="mini-label">检查结果</span><p class="python-env-status">${esc(statusText)}</p>${executable}</div>
+          <div><span class="mini-label">版本要求</span><p class="panel-note">Python ${esc(env.requiredVersion || '>=3.9')} · requests</p></div>
+          <div><span class="mini-label">验证命令</span><p class="panel-note mono">${esc(mod.verifyCommand)}</p></div>
+        </div>
+        ${!ready ? `<div class="python-env-hints"><ul>${hints}</ul>${env.installCommand ? `<p class="panel-note">安装依赖：<code>${esc(env.installCommand)}</code></p>` : ''}</div>` : ''}
+        <details class="python-setup"${ready ? '' : ' open'}><summary>环境准备命令</summary><pre><code>${esc((mod.setup || []).join('\n'))}</code></pre></details>
+      </section>`;
+  }
+
+  function pythonLessonRowHtml(lesson) {
+    const done = isPythonDone(lesson.slug);
+    return `
+      <a class="guide-row python-lesson-row" href="#/python/${lesson.slug}">
+        <span class="python-lesson-index mono">${pad2(lesson.order)}</span>
+        <span class="guide-row-main">
+          <span class="guide-row-title">${esc(lesson.title)}</span>
+          <span class="guide-row-summary">${esc(lesson.summary)}</span>
+          <span class="guide-row-meta mono">${esc(lesson.script)} · ${lesson.minutes} 分钟 · +${20} XP</span>
+        </span>
+        <span class="guide-row-side"><span class="pill ${done ? 'pill-positive' : 'pill-neutral'}">${done ? '已完成' : '待学习'}</span>${icon('chevronRight', 14)}</span>
+      </a>`;
+  }
+
+  function renderPython() {
+    const mod = S.data.pythonModule;
+    const lessons = mod.lessons || [];
+    const done = lessons.filter((lesson) => isPythonDone(lesson.slug)).length;
+    const uniqueLabs = new Set(lessons.flatMap((lesson) => lesson.labs)).size;
+    const envReady = Boolean(mod.env && mod.env.ok);
+    return `
+      <div class="page-head">
+        <div>
+          <span class="eyebrow">${esc(mod.kicker)}</span>
+          <h1>${esc(mod.title)}</h1>
+          <p class="sub">${esc(mod.summary)} ${esc(mod.description)}</p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn-secondary" href="#/labs" >${icon('terminal', 14)}去靶场验证</a>
+        </div>
+      </div>
+      <div class="kpi-band">
+        <div class="kpi-cell"><div class="kpi-label">模块进度</div><div class="kpi-value">${done}<span class="kpi-suffix">/ ${lessons.length}</span></div></div>
+        <div class="kpi-cell"><div class="kpi-label">已获经验</div><div class="kpi-value">${fmtNum(done * 20)}<span class="kpi-suffix">XP</span></div></div>
+        <div class="kpi-cell"><div class="kpi-label">关联靶场关卡</div><div class="kpi-value">${uniqueLabs}<span class="kpi-suffix">个</span></div></div>
+        <div class="kpi-cell"><div class="kpi-label">环境状态</div><div class="kpi-value python-kpi-status ${envReady ? 'is-ok' : 'is-warn'}">${envReady ? '就绪' : '待配置'}</div></div>
+      </div>
+      <div class="rank-progress python-progress">
+        <div class="bar"><i style="width:${pct(lessons.length ? done / lessons.length : 0)}"></i></div>
+        <div class="rank-progress-meta"><span>独立模块进度：已完成 ${done} / ${lessons.length} 个课时</span><span>${done * 20} / ${lessons.length * 20} XP</span></div>
+      </div>
+      ${pythonEnvPanelHtml()}
+      <div class="group-head"><h2>课时目录</h2><span class="group-meta">${lessons.length} 个脚本课时 · 独立进度跟踪</span></div>
+      <div class="panel python-lesson-list">${lessons.map(pythonLessonRowHtml).join('')}</div>`;
+  }
+
+  function pythonLessonNavHtml(currentSlug) {
+    return S.data.pythonModule.lessons
+      .map((lesson) => {
+        const done = isPythonDone(lesson.slug);
+        return `<a class="python-nav-item ${lesson.slug === currentSlug ? 'active' : ''}" href="#/python/${lesson.slug}">
+          <span class="mono">${pad2(lesson.order)}</span>
+          <span class="python-nav-title">${esc(lesson.title)}</span>
+          <span class="python-nav-mark ${done ? 'is-done' : ''}">${done ? icon('check', 12) : ''}</span>
+        </a>`;
+      })
+      .join('');
+  }
+
+  function renderPythonLessonPage() {
+    const slug = S.route.id;
+    const meta = getPythonLessonMeta(slug);
+    if (!meta) {
+      return `<div class="crumbs"><a href="#/python">Python 脚本</a><span class="sep">/</span><span>未找到</span></div><div class="panel empty-panel"><h1>课时不存在</h1><p>这个 Python 课时可能已经被移除，或者链接有误。</p><a class="btn btn-secondary" href="#/python">返回模块目录</a></div>`;
+    }
+    const full = S.pythonCache.get(slug);
+    if (!full) {
+      if (S.ui.pythonError) {
+        return `
+          <div class="crumbs"><a href="#/python">Python 脚本</a><span class="sep">/</span><span>${esc(meta.title)}</span></div>
+          <div class="panel empty-panel"><h1>${esc(meta.title)}</h1><p>加载课时失败：${esc(S.ui.pythonError)}</p><button class="btn btn-secondary" type="button" data-action="retry-python" data-slug="${slug}">重试</button></div>`;
+      }
+      if (S.ui.loadingPython !== slug) {
+        S.ui.loadingPython = slug;
+        S.ui.pythonError = '';
+        loadPythonLesson(slug)
+          .then((data) => {
+            S.pythonCache.set(slug, data);
+            if (S.ui.loadingPython === slug) S.ui.loadingPython = null;
+            const current = parseRoute();
+            if (current.name === 'pythonLesson' && current.id === slug) renderApp({ preserveScroll: false });
+          })
+          .catch((error) => {
+            if (S.ui.loadingPython === slug) S.ui.loadingPython = null;
+            S.ui.pythonError = error.message;
+            const current = parseRoute();
+            if (current.name === 'pythonLesson' && current.id === slug) renderApp({ preserveScroll: true });
+          });
+      }
+      return `
+        <div class="crumbs"><a href="#/python">Python 脚本</a><span class="sep">/</span><span>${esc(meta.title)}</span></div>
+        <div class="panel guide-loading"><span class="mini-label">正在加载</span><h1>${esc(meta.title)}</h1><p>${esc(meta.summary)}</p><div class="skeleton-line" style="width:82%"></div><div class="skeleton-line" style="width:96%"></div><div class="skeleton-line" style="width:73%"></div></div>`;
+    }
+
+    const lessons = S.data.pythonModule.lessons;
+    const index = lessons.findIndex((lesson) => lesson.slug === slug);
+    const prev = index > 0 ? lessons[index - 1] : null;
+    const next = index >= 0 && index < lessons.length - 1 ? lessons[index + 1] : null;
+    const done = isPythonDone(slug);
+    const relatedLabs = full.labs.map((id) => getLab(id)).filter(Boolean);
+    const navHtml = pythonLessonNavHtml(slug);
+    return `
+      <div class="crumbs"><a href="#/python">Python 脚本</a><span class="sep">/</span><span class="mono">${esc(full.script)}</span><span class="sep">/</span><span>${esc(full.title)}</span></div>
+      <div class="guide-layout">
+        <aside class="guide-toc">
+          <div class="toc-panel">
+            <div class="panel-head"><h2 class="panel-title">课时目录</h2><span class="panel-sub mono">${lessons.length}</span></div>
+            <nav class="python-nav-list" aria-label="Python 课时目录">${navHtml}</nav>
+            <div class="toc-foot">
+              <button class="btn ${done ? 'btn-secondary' : 'btn-primary'} btn-sm block status-btn ${done ? 'is-done' : ''}" type="button" data-action="toggle-python" data-slug="${slug}" data-done="${!done}" aria-pressed="${done}">${done ? `${icon('check', 13)}已完成 · 点击取消` : '标记为已完成'}</button>
+            </div>
+          </div>
+        </aside>
+        <div class="guide-main">
+          <details class="toc-mobile panel">
+            <summary>课时目录（${lessons.length}）</summary>
+            <nav class="python-nav-list" aria-label="Python 课时目录（移动端）">${navHtml}</nav>
+          </details>
+          <article class="panel guide-article">
+            <header class="guide-head">
+              <span class="eyebrow">Python 脚本 · 第 ${full.order} 课</span>
+              <h1>${esc(full.title)}</h1>
+              <p class="guide-summary">${esc(full.summary)}</p>
+              <div class="guide-head-meta"><span class="pill pill-outline">独立模块</span><span>${full.minutes} 分钟</span><span class="dot-sep">·</span><span>+20 XP</span><span class="dot-sep">·</span><span class="mono">${esc(full.script)}</span></div>
+              <div class="tag-row">${full.tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join('')}</div>
+            </header>
+            <div class="guide-body">${full.html}</div>
+            <footer class="guide-foot">
+              <button class="btn ${done ? 'btn-secondary' : 'btn-primary'} status-btn ${done ? 'is-done' : ''}" type="button" data-action="toggle-python" data-slug="${slug}" data-done="${!done}" aria-pressed="${done}">${done ? `${icon('check', 13)}已完成` : '标记为已完成'}</button>
+              <div class="guide-pager">
+                ${prev ? `<a class="pager-link" href="#/python/${prev.slug}"><span class="mini-label">上一课</span><span>${esc(prev.title)}</span></a>` : '<span></span>'}
+                ${next ? `<a class="pager-link pager-next" href="#/python/${next.slug}"><span class="mini-label">下一课</span><span>${esc(next.title)}</span></a>` : '<span></span>'}
+              </div>
+            </footer>
+          </article>
+          ${relatedLabs.length ? `<div class="guide-related"><div class="group-head"><h2>关联靶场</h2><span class="group-meta">${relatedLabs.length} 个关卡</span></div><div class="panel">${relatedLabs.map((lab) => `<a class="path-lab-row" href="#/labs/${lab.id}"><span class="path-lab-main"><span class="row-title">${esc(lab.title)}</span><span class="row-sub">${esc(lab.category)} · 约 ${lab.minutes} 分钟</span></span><span class="path-lab-side"><span class="mono muted">+${lab.points}</span><span class="pill ${isSolved(lab.id) ? 'pill-positive' : 'pill-neutral'}">${isSolved(lab.id) ? '已通关' : '待挑战'}</span>${icon('chevronRight', 14)}</span></a>`).join('')}</div></div>` : ''}
+        </div>
+      </div>`;
+  }
+
   // ───────────────────────────── 工具速查 ─────────────────────────────
 
   function filteredTools() {
@@ -1622,11 +1818,12 @@
           <div class="kv-list">
             <div class="kv"><span class="kv-label">已通关关卡</span><span class="kv-value mono">${st.stats.labsSolved} / ${st.stats.labsTotal}</span></div>
             <div class="kv"><span class="kv-label">已读指南</span><span class="kv-value mono">${st.stats.lessonsDone} / ${st.stats.lessonsTotal}</span></div>
+            <div class="kv"><span class="kv-label">Python 课时</span><span class="kv-value mono">${st.stats.pythonDone} / ${st.stats.pythonTotal}</span></div>
             <div class="kv"><span class="kv-label">项目里程碑</span><span class="kv-value mono">${st.stats.milestonesDone} / ${st.stats.milestonesTotal}</span></div>
             <div class="kv"><span class="kv-label">累计经验</span><span class="kv-value mono">${fmtNum(st.xp)} XP</span></div>
           </div>
           <div class="settings-danger">
-            <div><strong>重置全部学习数据</strong><p class="panel-note">清空通关记录、已读状态、项目进度、笔记与报告草稿，且无法恢复。</p></div>
+            <div><strong>重置全部学习数据</strong><p class="panel-note">清空通关记录、已读状态、Python 课时、项目进度、笔记与报告草稿，且无法恢复。</p></div>
             <button class="btn btn-danger" type="button" data-action="reset-progress">重置学习数据</button>
           </div>
         </section>
@@ -1645,7 +1842,7 @@
       <div class="modal-body">
         <div class="modal-top"><span class="pill pill-severe">不可撤销</span><button class="icon-btn" type="button" data-action="close-modal" aria-label="关闭">${icon('close', 16)}</button></div>
         <h2 id="modal-title">重置全部学习数据？</h2>
-        <p class="modal-lead">这会清空全部通关记录、已读指南、项目里程碑、笔记与报告草稿，所有经验值归零。操作无法撤销。</p>
+        <p class="modal-lead">这会清空全部通关记录、已读指南、Python 课时、项目里程碑、笔记与报告草稿，所有经验值归零。操作无法撤销。</p>
         <div class="modal-actions">
           <button class="btn btn-secondary" type="button" data-action="close-modal">取消</button>
           <button class="btn btn-danger" type="button" data-action="confirm-reset">确认重置</button>
@@ -1693,6 +1890,8 @@
     else if (route.name === 'project') html = renderProjectDetail();
     else if (route.name === 'knowledge') html = renderKnowledge();
     else if (route.name === 'guide') html = renderGuidePage();
+    else if (route.name === 'python') html = renderPython();
+    else if (route.name === 'pythonLesson') html = renderPythonLessonPage();
     else if (route.name === 'tools') html = renderTools();
     else if (route.name === 'report') html = renderReport();
     else if (route.name === 'settings') html = renderSettings();
@@ -1867,6 +2066,45 @@
         } catch (error) {
           toast(error.message || '操作失败');
         }
+        break;
+      }
+      case 'toggle-python': {
+        prevent();
+        const slug = actionEl.dataset.slug;
+        const done = actionEl.dataset.done === 'true';
+        try {
+          const res = await api('/api/progress/python', { method: 'POST', body: JSON.stringify({ slug, done }) });
+          applyState(res.state);
+          toast(done ? 'Python 课时已完成，+20 XP' : '已取消完成状态');
+          renderApp({ preserveScroll: true });
+        } catch (error) {
+          toast(error.message || '操作失败');
+        }
+        break;
+      }
+      case 'refresh-python-env': {
+        prevent();
+        if (S.ui.pythonEnvBusy) break;
+        S.ui.pythonEnvBusy = true;
+        renderApp({ preserveScroll: true });
+        try {
+          const res = await api('/api/python/status');
+          S.data.pythonModule.env = res.pythonEnv;
+          toast(res.pythonEnv.ok ? 'Python 环境检查通过' : 'Python 环境仍需配置');
+        } catch (error) {
+          toast(error.message || '检查失败');
+        } finally {
+          S.ui.pythonEnvBusy = false;
+          renderApp({ preserveScroll: true });
+        }
+        break;
+      }
+      case 'retry-python': {
+        prevent();
+        S.pythonCache.delete(actionEl.dataset.slug);
+        S.ui.pythonError = '';
+        S.ui.loadingPython = null;
+        renderApp({ preserveScroll: true });
         break;
       }
       case 'toggle-milestone': {
