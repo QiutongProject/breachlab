@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.0.0] - 2026-12-31
+
+### Major release
+
+- Major version release for the **Python penetration scripting curriculum**, which expands the learning platform beyond browser/CLI manual exploitation into reusable security tooling:
+  - Guide 19: *Python 渗透脚本编写实战*.
+  - Project 11: *Python 渗透脚本工坊* (4 milestones).
+  - 10 runnable Python teaching scripts plus shared helpers, requirements and a Chinese usage guide.
+  - `npm run test:python` automated verification.
+  - Content totals now 19 guides, 11 projects / 44 milestones, 10 Python scripts, 38 command references and 9,230 XP.
+- **Breaking/operational change:** Docker progress persistence moved from `/app/data` to `/app/state/progress.json` (named volume mounted at `/app/state`), so the image's source data files at `/app/data` are no longer hidden by the volume. Existing volumes keep `progress.json` and remain readable at the new mount path.
+- See the [1.1.0] section below for the complete feature list and verification details.
+
+### Verification
+
+- `npm run verify`: 30 / 30 passed.
+- `npm run test:ui`: 10 / 10 passed.
+- `npm run test:python`: 10 / 10 passed.
+- Container verification: 30 / 30 passed; `/api/bootstrap` reports 19 guides, 11 projects, 9,230 XP.
+
+---
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

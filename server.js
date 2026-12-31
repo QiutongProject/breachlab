@@ -16,7 +16,7 @@ const PORT = Number(process.env.PORT || 8400);
 const TARGET_PORT = Number(process.env.TARGET_PORT || 8401);
 const BIND_HOST = process.env.BIND_HOST || '127.0.0.1';
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const VERSION = '1.1.0';
+const VERSION = '2.0.0';
 
 function normalizeBaseUrl(value, fallback) {
   const raw = String(value || fallback || '').trim();
