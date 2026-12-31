@@ -500,11 +500,15 @@ async function verifyControlPlane() {
   const bootstrap = await readJson(await fetch(`${CB}/api/bootstrap`));
   expect(Array.isArray(bootstrap.labs) && bootstrap.labs.length === 28, 'bootstrap 关卡数量不是 28');
   expect(bootstrap.labs.every((lab) => !Object.prototype.hasOwnProperty.call(lab, 'flag')), 'bootstrap 泄露了 flag 字段');
-  expect(bootstrap.guides.length === 18, 'bootstrap 指南数量不是 18');
-  expect(bootstrap.projects.length === 10, 'bootstrap 项目数量不是 10');
+  expect(bootstrap.guides.length === 19, 'bootstrap 指南数量不是 19');
+  expect(bootstrap.projects.length === 11, 'bootstrap 项目数量不是 11');
+  expect(bootstrap.meta.totalXp === 9230, `总 XP 不是 9230：${bootstrap.meta.totalXp}`);
+  expect(bootstrap.projects.some((project) => project.id === 'p11-python-toolkit' && project.milestones.length === 4), 'Python 实战项目缺失');
 
   const guide = await readJson(await fetch(`${CB}/api/guides/sql-injection`));
   expect(guide.html.includes('class="code-block"') && Array.isArray(guide.toc) && guide.toc.length > 5, '指南内容或目录未正确生成');
+  const pythonGuide = await readJson(await fetch(`${CB}/api/guides/python-scripting`));
+  expect(pythonGuide.html.includes('scripts/python/01_recon.py') && pythonGuide.toc.length >= 5, 'Python 脚本指南未正确生成');
 
   console.log('\n[控制面] 附加功能验证');
   const lesson = await readJson(await fetch(`${CB}/api/progress/lesson`, {

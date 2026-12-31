@@ -7,5 +7,8 @@ data/progress.json.*.tmp
 scripts/.*progress*
 labs/target/uploads/*
 !labs/target/uploads/.gitkeep
+scripts/python/out
+scripts/python/__pycache__
+*.pyc
 .env
 *.log

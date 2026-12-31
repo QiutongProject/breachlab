@@ -31,8 +31,9 @@ services:
       CONTROL_PUBLIC_URL: ${CONTROL_PUBLIC_URL:-http://127.0.0.1:8400}
       TARGET_PUBLIC_URL: ${TARGET_PUBLIC_URL:-http://127.0.0.1:8401}
       TARGET_INTERNAL_URL: http://127.0.0.1:8401
+      BREACHLAB_PROGRESS: /app/state/progress.json
     volumes:
-      - breachlab-data:/app/data
+      - breachlab-data:/app/state
 
 volumes:
   breachlab-data:

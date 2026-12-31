@@ -2,7 +2,7 @@
 
 [English (default)](README.md) | **简体中文**
 
-从初学到专业全等级覆盖的**本地渗透测试实训靶场**。它把“课程指南 → 分层靶场 → 工具速查 → 实战项目 → 报告工坊”串成一个闭环：启动后即可在本机完成 28 个真实可打的漏洞关卡、学习 18 篇指南、推进 10 个实战项目，并导出可交付的 Markdown 渗透测试报告。
+从初学到专业全等级覆盖的**本地渗透测试实训靶场**。它把“课程指南 → 分层靶场 → 工具速查 → 实战项目 → 报告工坊”串成一个闭环：启动后即可在本机完成 28 个真实可打的漏洞关卡、学习 19 篇指南、推进 11 个实战项目，并导出可交付的 Markdown 渗透测试报告。
 
 - 控制台：`http://127.0.0.1:8400`
 - 漏洞靶场（模拟企业门户“星港科技”）：`http://127.0.0.1:8401`
@@ -14,10 +14,11 @@
 | 模块 | 数量 | 说明 |
 | --- | ---: | --- |
 | 内置关卡 | 28 | 4 个等级 × 7 关，覆盖 10 个能力分类，100–500 XP/关，共 7,750 XP |
-| 内置指南 | 18 篇 | 约 4.4 万字，从 HTTP 基础到内网、云原生、移动端与报告写作 |
-| 实战项目 | 10 个 | 40 个里程碑，内置靶场与扩展环境结合，共 1,000 XP |
+| 内置指南 | 19 篇 | 约 5 万字，从 HTTP 基础、Python 脚本到内网、云原生、移动端与报告写作 |
+| 实战项目 | 11 个 | 44 个里程碑，内置靶场与扩展环境结合，共 1,100 XP |
+| Python 教学脚本 | 10 个 | 信息收集、SQLi/盲注、JWT、并发竞态、SSRF、OAuth、CSRF、反序列化与网关绕过 |
 | 工具速查 | 38 条 | 侦察、Web、认证口令、后渗透、移动逆向、云原生与 Payload 速查 |
-| 学习激励 | 6 级军衔 | 见习探员 → 初级安全工程师 → 渗透测试工程师 → 高级渗透测试工程师 → 安全专家 → 首席安全顾问（总经验 9,110 XP） |
+| 学习激励 | 6 级军衔 | 见习探员 → 初级安全工程师 → 渗透测试工程师 → 高级渗透测试工程师 → 安全专家 → 首席安全顾问（总经验 9,230 XP） |
 
 ### 四个等级
 
@@ -63,7 +64,7 @@
 
 每关包含：任务简报、目标、入口与演示账号、三层提示、完整解题思路（含可复制命令）、Flag 提交、笔记、OWASP/CWE 映射、影响与修复建议、关联指南与工具。Flag 只保存在服务端，前端接口不会下发。
 
-### 18 篇内置指南
+### 19 篇内置指南
 
 | 编号 | 指南 | 等级 | 核心内容 |
 | ---: | --- | --- | --- |
@@ -85,8 +86,9 @@
 | 16 | 报告、评级与职业路径 | L4 | 六段式发现、CVSS、修复建议、攻击链叙事、职业成长 |
 | 17 | OWASP Top 10 2021 对照手册 | L2 | 十类风险 × 代表关卡 × 测试提示 × 修复 |
 | 18 | 工具链与命令速查 | L2 | 按阶段选工具、curl/Burp 工作流、自动化边界、脚本能力 |
+| 19 | Python 渗透脚本编写实战 | L2 | requests 会话、信息收集自动化、UNION/布尔盲注、JWT 伪造、并发竞态、SSRF/OAuth 链、CSRF PoC、原始路径与脚本工程化 |
 
-### 10 个实战项目
+### 11 个实战项目
 
 | 项目 | 等级 | 类型 | 重点 |
 | --- | --- | --- | --- |
@@ -100,6 +102,7 @@
 | 云原生与 CI/CD 供应链安全演练 | L4 | 内置 + 扩展 | 内置 ci-token + Kubernetes Goat 场景 |
 | 移动应用渗透与客户端分析 | L4 | 扩展环境 | InsecureShop / AndroGoat / DIVA + Frida |
 | 红队综合评估与报告答辩 | L4 | 内置靶场 | 48 小时综合闯关、攻击链、最终报告与答辩 |
+| Python 渗透脚本工坊 | L2 | 内置靶场 | 运行并扩展 10 个脚本：requests、SQLi 自动化、JWT、竞态、SSRF/OAuth 链与报告 |
 
 ## 快速开始
 
@@ -131,14 +134,49 @@ npm start
 npm start             # 启动控制台（8400）与漏洞靶场（8401）
 npm run verify        # 隔离端口启动一套服务，真实执行并提交全部 28 个关卡，验证报告导出
 npm run test:ui       # 用真实 Chrome 跑浏览器端到端冒烟测试
-npm test              # 依次运行以上两项
+npm run test:python   # 在隔离靶场上运行全部 10 个 Python 教学脚本
+npm test              # 依次运行 verify 与 UI 两项（Python 测试单独运行）
 ```
 
 `npm run verify` 不会修改 `data/progress.json`：它使用随机端口与临时进度文件，测试结束后自动清理。
 
+## Python 渗透脚本教学
+
+新增第 19 篇指南《Python 渗透脚本编写实战》、实战项目《Python 渗透脚本工坊》以及 **10 个可直接运行的脚本**（位于 `scripts/python/`），默认目标为本地靶场。需要 Python 3.9+，唯一第三方依赖是 `requests`：
+
+```bash
+python -m venv .venv
+# Git Bash / WSL / Linux / macOS
+source .venv/bin/activate
+# Windows PowerShell：.venv\Scripts\Activate.ps1
+
+pip install -r scripts/python/requirements.txt
+python scripts/python/01_recon.py
+python scripts/python/03_sqli_blind.py --delay 0.2
+python scripts/python/04_jwt_forge.py
+python scripts/python/05_race_coupon.py --workers 12
+python scripts/python/06_ssrf_cloud_chain.py
+python scripts/python/07_oauth_chain.py
+```
+
+| 脚本 | 对应关卡 | 教学重点 |
+| --- | --- | --- |
+| `01_recon.py` | recon-backup / http-debug / js-secret | robots.txt → 备份文件、调试请求头、前端 JS 密钥 |
+| `02_sqli_union.py` | sqli-union | 先确认响应结构再 UNION 提取 |
+| `03_sqli_blind.py` | blind-sqli | 布尔盲注 + 二分法，统计请求次数 |
+| `04_jwt_forge.py` | jwt-weak / jwt-kid | base64url、HMAC-SHA256、弱密钥与 kid 路径穿越 |
+| `05_race_coupon.py` | race-coupon | threading.Barrier 对齐并发请求 |
+| `06_ssrf_cloud_chain.py` | ssrf-cloud | 元数据 → token → 密钥链；区分内外部地址 |
+| `07_oauth_chain.py` | oauth-redirect | redirect_uri 滥用、code 泄露、换 token |
+| `08_csrf_poc.py` | csrf-email | 生成自动提交表单的 CSRF PoC（需浏览器配合） |
+| `09_deser_rce.py` | deserialization | 反序列化载荷与外带收件箱轮询 |
+| `10_gateway_bypass.py` | gateway-bypass | 用 http.client 发送原始路径，绕过客户端规范化 |
+
+所有脚本均支持 `--base-url`（Docker 或远程部署时使用）、`--timeout`、`--proxy`（Burp Suite 抓包）和 `--insecure`；`06` 与 `09` 额外支持 `--internal-base`（服务端内部访问靶场的地址，容器中通常是 `http://127.0.0.1:8401`）。更多说明见 `scripts/python/README.md`。
+
 ## Docker 与真实服务器部署
 
-仓库已经包含可直接构建的容器镜像定义：基于 `node:24-alpine`，单个容器内同时运行控制台（8400）与漏洞靶场（8401），以非 root 的 `node` 用户运行，内置命令注入关卡需要的 BusyBox `ping`，学习进度写入命名卷 `/app/data`。
+仓库已经包含可直接构建的容器镜像定义：基于 `node:24-alpine`，单个容器内同时运行控制台（8400）与漏洞靶场（8401），以非 root 的 `node` 用户运行，内置命令注入关卡需要的 BusyBox `ping`，学习进度写入 `/app/state/progress.json`（`/app/state` 目录挂载为命名卷）。`/app/data` 下的源码数据保留在镜像内，升级镜像时会更新关卡、指南与项目，不会覆盖学习进度。
 
 ### 方案 A：直接暴露 HTTP 端口（最快）
 
@@ -180,8 +218,8 @@ docker compose ps                     # 服务状态（含健康检查）
 docker compose logs -f breachlab      # 应用日志
 docker compose restart breachlab      # 重启
 docker compose down                   # 停止，保留数据卷
-docker compose down -v                # 停止并删除进度/上传数据卷
-docker cp breachlab:/app/data/progress.json ./progress-backup.json   # 备份学习进度
+docker compose down -v                # 停止并删除进度数据卷
+docker cp breachlab:/app/state/progress.json ./progress-backup.json  # 备份学习进度
 
 # 在运行中的容器里执行隔离端口的 28 关完整验证
 docker exec breachlab node scripts/verify-labs.js
@@ -191,6 +229,7 @@ docker exec breachlab node scripts/verify-labs.js
 
 - 没有 `.env` 时，`docker compose up -d` 只把端口绑定到 `127.0.0.1`，公开地址默认为 `http://127.0.0.1:8400/8401`，适合本机 Docker 测试。
 - 镜像不内置 Chrome，容器内的存储型 XSS 审核机器人会使用确定性的 DOM 事件模拟兜底；如果希望真实无头浏览器执行，可基于本镜像安装 Chrome 并设置 `CHROME_PATH`。
+- 镜像不包含 Python 运行时；Python 教学脚本请在宿主机（或单独的 Python 容器）运行，并用 `--base-url` 指向对外靶场地址。
 - 镜像已通过 `docker build`、`docker compose up -d` 健康检查，并在容器内完整运行 `node scripts/verify-labs.js` **30 / 30 通过**（28 关 + 控制面 + 计分）；`deploy/Caddyfile` 也已通过 `caddy validate`。
 - 本项目故意包含 RCE 级练习关卡，容器化只能限制影响范围，不能让一个故意脆弱的服务安全地暴露在任意公网上。请通过防火墙白名单、VPN 或带认证的网关限制访问；不要直接放在不可信的公网主机上。
 
@@ -216,10 +255,10 @@ breachlab/
 ├── docker-compose.external.yml   # 可选扩展环境（Juice Shop / DVWA / WebGoat）
 ├── data/
 │   ├── labs.js                   # 28 个关卡的元数据、解法、flag（仅服务端）
-│   ├── projects.js               # 10 个实战项目与里程碑
+│   ├── projects.js               # 11 个实战项目与 44 个里程碑
 │   ├── tools.js                  # 38 条工具命令与 Payload 速查
 │   └── progress.json             # 学习进度（首次运行时生成）
-├── content/guides/*.md           # 18 篇 Markdown 指南（加载时渲染为 HTML）
+├── content/guides/*.md           # 19 篇 Markdown 指南（加载时渲染为 HTML）
 ├── lib/
 │   ├── markdown.js               # 轻量 Markdown 渲染器（代码块、表格、目录）
 │   ├── guides.js                 # 指南加载与 frontmatter 解析
@@ -235,7 +274,11 @@ breachlab/
 │   └── lab/csrf-attacker.html    # CSRF 攻击页面
 └── scripts/
     ├── verify-labs.js            # 28 关 + 控制面端到端验证
-    └── ui-smoke.js               # 浏览器端到端冒烟测试
+    ├── verify-python.js          # 在隔离靶场上运行 10 个 Python 教学脚本
+    ├── ui-smoke.js               # 浏览器端到端冒烟测试
+    └── python/
+        ├── README.md · requirements.txt · common.py
+        └── 01_recon.py … 10_gateway_bypass.py   # 10 个 Python 教学脚本
 ```
 
 ## 架构与数据流
@@ -289,13 +332,14 @@ docker compose -f docker-compose.external.yml --profile external up -d
 docker compose -f docker-compose.external.yml --profile external down
 ```
 
-AD、Kubernetes 与移动端项目需要自行准备隔离环境，具体参考项目详情页给出的官方链接（GOAD、Kubernetes Goat、InsecureShop / AndroGoat / DIVA）。这些扩展环境不影响内置 28 关、18 篇指南与报告工坊的完整使用。
+AD、Kubernetes 与移动端项目需要自行准备隔离环境，具体参考项目详情页给出的官方链接（GOAD、Kubernetes Goat、InsecureShop / AndroGoat / DIVA）。这些扩展环境不影响内置 28 关、19 篇指南与报告工坊的完整使用。
 
 ## 验证与测试
 
 - `npm run verify`：启动隔离端口的完整服务，逐个执行 **28 个关卡的真实利用链**并提交 flag；随后验证 bootstrap 不泄露 flag、指南接口与目录、已读/里程碑/笔记、报告保存与 Markdown 导出（28 条发现、包含测试人员、不包含任何真实 flag）、XP 合计 7,795（28 关满分 + 1 篇指南 + 1 个里程碑）与最高军衔。
 - `npm run test:ui`：用 `playwright-core` 驱动本机 Chrome，覆盖总览 → 关卡搜索/筛选 → 关卡详情（提示、错误 flag、正确 flag、完成弹窗、笔记）→ 指南加载与已读 → 工具搜索/分类 → 项目里程碑 → 报告编辑/保存/下载 → 设置改名/重置 → 真实浏览器 CSRF 流程（账号页正常改邮箱不得触发关卡标记；攻击页跨源表单改绑后才显示 flag）→ 手机视口折叠导航与无横向溢出。
-- 当前验证结果：`verify-labs.js` **30 / 30 通过**；`ui-smoke.js` **10 / 10 通过**，无浏览器控制台错误。
+- `npm run test:python`：在隔离靶场上依次运行 `scripts/python/` 下的 10 个脚本，核对每个脚本能从响应中提取出对应关卡的 flag（需要 Python 3.9+ 与 `requests`）。
+- 当前验证结果：`verify-labs.js` **30 / 30 通过**；`ui-smoke.js` **10 / 10 通过**，无浏览器控制台错误；`verify-python.js` **10 / 10 通过**。
 - 容器验证：`docker build` 构建成功；`docker compose up -d` 健康检查通过；容器内执行 `node scripts/verify-labs.js` **30 / 30 通过**；通过端口重映射实际走通 OAuth 与 CSRF 关卡；`deploy/Caddyfile` 通过 `caddy validate`。
 - 视觉检查：使用 design-taste 的 `inspect.mjs --app` 在 1440 / 768 / 390 三个宽度检查全部主要页面；最终各页面 0 FAIL。`lint.mjs --app` 的剩余提示为样式表设计决定（数字/ID 使用等宽字体、弹窗阴影、焦点环与里程碑序号），已确认可保留。
 

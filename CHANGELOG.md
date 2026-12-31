@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.1.0] - 2026-12-31
+
+### Added
+
+- **Guide 19: Python 渗透脚本编写实战** (`content/guides/python-scripting.md`, ~6,200 Chinese characters) covering requests sessions, recon automation, SQLi UNION/boolean blind automation, JWT forgery, concurrency/race conditions, SSRF and OAuth chains, CSRF PoC generation, deserialization exfiltration, raw-path gateway bypass and script engineering.
+- **Project 11: Python 渗透脚本工坊** (`p11-python-toolkit`) with 4 milestones, combining 12 built-in labs, the Python guide, tooling references and a reproducible script report.
+- **10 runnable Python scripts** under `scripts/python/` with shared `common.py`, `requirements.txt` and a Chinese usage README:
+  - `01_recon.py`, `02_sqli_union.py`, `03_sqli_blind.py`, `04_jwt_forge.py`, `05_race_coupon.py`, `06_ssrf_cloud_chain.py`, `07_oauth_chain.py`, `08_csrf_poc.py`, `09_deser_rce.py`, `10_gateway_bypass.py`.
+- `npm run test:python` (`scripts/verify-python.js`): starts an isolated range and verifies all 10 scripts extract the expected lab flags.
+- Bilingual README Python section, script table, quick-start commands and updated directory layout.
+
+### Changed
+
+- Docker persistence: learning progress now lives at `/app/state/progress.json` (volume mounted at `/app/state`), instead of the volume overlaying `/app/data`. This keeps `labs.js`, `projects.js` and `tools.js` inside the image so image upgrades no longer revert content to the volume's initial files. Existing named volumes still contain `progress.json`, which is read from the new mount path.
+- Content totals are now **19 guides**, **11 projects / 44 milestones**, **10 Python teaching scripts**, **38 command references** and **9,230 total XP**.
+- `verify-labs.js` now asserts 19 guides, 11 projects, total XP 9,230, the Python guide API output and the Python project data.
+- Version bumped to `1.1.0` in `package.json`, `package-lock.json` and `server.js`.
+- `.dockerignore` / `.gitignore` exclude Python virtualenvs, `__pycache__`, generated PoC output and Python verification temp files.
+
+### Verification
+
+- `npm run verify`: 30 / 30 passed.
+- `npm run test:ui`: 10 / 10 passed, no browser console errors.
+- `npm run test:python`: 10 / 10 scripts passed.
+- All guide/project/lab cross-references for the new Python project are valid.
+
+---
+
 ## [1.0.1] - 2026-12-31
 
 ### Added

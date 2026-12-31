@@ -352,6 +352,41 @@ const PROJECTS = [
     guides: ['reporting', 'methodology', 'learning-path'],
     tools: ['burp', 'curl', 'sqlmap', 'jwt-tool', 'bloodhound'],
   },
+  {
+    id: 'p11-python-toolkit',
+    order: 11,
+    level: 2,
+    title: 'Python 渗透脚本工坊',
+    type: '内置靶场',
+    duration: '4–6 小时',
+    difficulty: '基础',
+    summary: '把手工验证过的漏洞改写成可复现的 Python 脚本：会话与信息收集、注入自动化、JWT 伪造、并发竞态、SSRF/OAuth 利用链与 PoC 工程化。',
+    scenario: '团队准备把星港科技靶场的验证过程沉淀成一套内部脚本库。你需要从零运行并理解 scripts/python 下的 10 个脚本，随后至少扩展一个脚本，使其具备参数化、错误处理和结构化输出，最后提交可复现的测试记录。',
+    objectives: [
+      '掌握 requests.Session、超时、代理与可配置目标地址',
+      '能把手工发现的注入、JWT、并发与利用链改写成自动化脚本',
+      '理解客户端库路径规范化、线程同步与 SSE/OAuth 重定向等脚本陷阱',
+      '形成参数化、可重试、可审计的脚本工程习惯',
+    ],
+    scope: ['本地靶场 http://127.0.0.1:8401 与 scripts/python 中的 10 个教学脚本', '不修改靶场源码来绕过题目，不以未授权目标测试'],
+    prerequisites: ['完成 L2 关卡 sqli-union、blind-sqli、jwt-weak、race-coupon', '阅读指南《Python 渗透脚本编写实战》并安装 requests'],
+    milestones: [
+      { id: 'm1', title: '请求封装与信息收集', detail: '运行 01_recon.py，理解 robots/备份/调试头/JS 密钥四个发现点；阅读 common.py，说明 argparse 与 Session 的作用。' },
+      { id: 'm2', title: '注入与认证自动化', detail: '依次运行 02_sqli_union.py、03_sqli_blind.py、04_jwt_forge.py，记录盲注请求次数与 JWT 伪造的关键字段。' },
+      { id: 'm3', title: '并发与利用链', detail: '运行 05_race_coupon.py、06_ssrf_cloud_chain.py、07_oauth_chain.py，解释 Barrier 同步、内部/外部地址与 allow_redirects=False 的意义。' },
+      { id: 'm4', title: 'PoC 工程化与报告', detail: '运行 08/09/10 三个脚本；任选一个脚本增加 --json 输出或重试机制，并把 10 个脚本的运行结果整理进报告工坊。' },
+    ],
+    deliverables: ['10 个脚本运行记录', '至少 1 个扩展后的脚本与改写说明', '一份包含请求数/关键字段/复现命令的 Markdown 测试记录'],
+    rubric: [
+      { name: '脚本理解', weight: 30, desc: '是否能解释会话、请求参数、编码与响应判定，而不是只会执行命令。' },
+      { name: '利用链完整性', weight: 25, desc: '盲注、JWT、并发、SSRF/OAuth 链路是否全部跑通并保留证据。' },
+      { name: '工程化能力', weight: 25, desc: '扩展脚本是否参数化、有错误处理、限速或结构化输出。' },
+      { name: '报告可复现性', weight: 20, desc: '报告是否包含目标、命令、前置条件、结果与安全边界。' },
+    ],
+    labs: ['recon-backup', 'http-debug', 'js-secret', 'sqli-union', 'blind-sqli', 'jwt-weak', 'jwt-kid', 'race-coupon', 'ssrf-cloud', 'oauth-redirect', 'deserialization', 'gateway-bypass'],
+    guides: ['python-scripting', 'toolbox', 'reporting'],
+    tools: ['curl', 'burp', 'sqlmap', 'jwt-tool'],
+  },
 ];
 
 module.exports = { PROJECTS };

@@ -382,7 +382,7 @@
     } else {
       nextPanel = `
         <div class="next-tags"><span class="pill pill-positive">${icon('check', 12)}全部通关</span></div>
-        <h3 class="next-title">28 个关卡已全部完成</h3>
+        <h3 class="next-title">${S.data.labs.length} 个关卡已全部完成</h3>
         <p class="next-summary">接下来把零散的发现串成攻击链，在报告工坊里完成最终交付，或者挑战专业项目中的扩展环境。</p>
         <a class="btn btn-primary" href="#/report">打开报告工坊 ${icon('arrowRight', 14)}</a>
         <p class="next-secondary"><a class="text-link" href="#/projects">浏览实战项目</a></p>`;
@@ -428,11 +428,11 @@
 
     const continueGuide = nextGuide
       ? `<a class="continue-item" href="#/knowledge/${nextGuide.slug}"><span class="continue-kind">指南</span><h3>${esc(nextGuide.title)}</h3><p>${esc(nextGuide.summary)}</p><span class="continue-link">开始阅读 ${icon('arrowRight', 13)}</span></a>`
-      : `<div class="continue-item"><span class="continue-kind">指南</span><h3>18 篇指南已读完</h3><p>回到知识库复习任意章节，或者把它们作为项目中的参考手册。</p><a class="continue-link" href="#/knowledge">打开知识库 ${icon('arrowRight', 13)}</a></div>`;
+      : `<div class="continue-item"><span class="continue-kind">指南</span><h3>${S.data.guides.length} 篇指南已读完</h3><p>回到知识库复习任意章节，或者把它们作为项目中的参考手册。</p><a class="continue-link" href="#/knowledge">打开知识库 ${icon('arrowRight', 13)}</a></div>`;
 
     const continueProject = nextProject
       ? `<a class="continue-item" href="#/projects/${nextProject.id}"><span class="continue-kind">项目</span><h3>${esc(nextProject.title)}</h3><p>${esc(nextProject.summary)}</p><span class="continue-link">查看项目 ${icon('arrowRight', 13)}</span></a>`
-      : `<div class="continue-item"><span class="continue-kind">项目</span><h3>10 个实战项目已全部完成</h3><p>可以回到项目列表复盘评分表，或者重新挑战最不熟悉的关卡。</p><a class="continue-link" href="#/projects">打开项目列表 ${icon('arrowRight', 13)}</a></div>`;
+      : `<div class="continue-item"><span class="continue-kind">项目</span><h3>${S.data.projects.length} 个实战项目已全部完成</h3><p>可以回到项目列表复盘评分表，或者重新挑战最不熟悉的关卡。</p><a class="continue-link" href="#/projects">打开项目列表 ${icon('arrowRight', 13)}</a></div>`;
 
     const continueReport = `<a class="continue-item" href="#/report"><span class="continue-kind">输出</span><h3>把进度整理成报告</h3><p>已通关的关卡会自动变成报告中的发现。补充测试人员、范围与摘要，即可导出 Markdown。</p><span class="continue-link">打开报告工坊 ${icon('arrowRight', 13)}</span></a>`;
 
@@ -559,7 +559,7 @@
       <div class="page-head">
         <div>
           <h1>学习路径</h1>
-          <p class="sub">四个等级、28 个关卡、18 篇指南与 10 个项目。按等级推进，或直接跳到最需要的主题。</p>
+          <p class="sub">四个等级、${S.data.labs.length} 个关卡、${S.data.guides.length} 篇指南与 ${S.data.projects.length} 个项目。按等级推进，或直接跳到最需要的主题。</p>
         </div>
         <div class="page-actions"><a class="btn btn-secondary" href="#/tools">打开工具速查 ${icon('external', 13)}</a></div>
       </div>

@@ -5,20 +5,22 @@ FROM node:24-alpine
 ENV NODE_ENV=production \
     PORT=8400 \
     TARGET_PORT=8401 \
-    BIND_HOST=0.0.0.0
+    BIND_HOST=0.0.0.0 \
+    BREACHLAB_PROGRESS=/app/state/progress.json
 
 WORKDIR /app
 
 # 运行时没有 npm 依赖；devDependencies（playwright-core）不会安装进镜像
 COPY --chown=node:node package.json package-lock.json ./
 COPY --chown=node:node . .
-RUN mkdir -p /app/data /app/labs/target/uploads \
-    && chown -R node:node /app/data /app/labs/target/uploads
+# 只持久化学习进度目录；镜像内的 /app/data 保持为只读源码数据（labs/projects/tools）。
+RUN mkdir -p /app/state /app/labs/target/uploads \
+    && chown -R node:node /app/state /app/labs/target/uploads
 
 USER node
 
 EXPOSE 8400 8401
-VOLUME ["/app/data"]
+VOLUME ["/app/state"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 8400) + '/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"

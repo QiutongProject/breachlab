@@ -2,7 +2,7 @@
 
 **English (default)** | [简体中文](README.zh-CN.md)
 
-A **local penetration-testing training range** covering every level from beginner to professional. It connects guided reading, layered labs, command references, capstone projects and a report workshop into one loop: start it locally, work through 28 realistic vulnerable challenges, study 18 guides, complete 10 hands-on projects, and export a deliverable Markdown penetration-testing report.
+A **local penetration-testing training range** covering every level from beginner to professional. It connects guided reading, layered labs, command references, capstone projects and a report workshop into one loop: start it locally, work through 28 realistic vulnerable challenges, study 19 guides, complete 11 hands-on projects, and export a deliverable Markdown penetration-testing report.
 
 - Console: `http://127.0.0.1:8400`
 - Vulnerable target (a simulated company portal, "Starport Tech"): `http://127.0.0.1:8401`
@@ -14,10 +14,11 @@ A **local penetration-testing training range** covering every level from beginne
 | Module | Count | Details |
 | --- | ---: | --- |
 | Built-in labs | 28 | 4 levels × 7 labs, 10 skill categories, 100–500 XP each, 7,750 XP total |
-| Guides | 18 | About 44,000 Chinese characters, from HTTP basics to Active Directory, cloud-native, mobile and reporting |
-| Capstone projects | 10 | 40 milestones, combining built-in labs with optional external ranges, 1,000 XP total |
+| Guides | 19 | About 50,000 Chinese characters, from HTTP basics and Python scripting to Active Directory, cloud-native, mobile and reporting |
+| Capstone projects | 11 | 44 milestones, combining built-in labs with optional external ranges, 1,100 XP total |
+| Python teaching scripts | 10 | Runnable scripts covering recon, SQLi, blind SQLi, JWT, race conditions, SSRF, OAuth, CSRF, deserialization and gateway bypass |
 | Command reference | 38 | Recon, web, auth/passwords, post-exploitation, mobile/RE, cloud-native and payload cheat sheets |
-| Progression | 6 ranks | Trainee → Junior Security Engineer → Penetration Tester → Senior Penetration Tester → Security Expert → Principal Security Consultant (9,110 XP total) |
+| Progression | 6 ranks | Trainee → Junior Security Engineer → Penetration Tester → Senior Penetration Tester → Security Expert → Principal Security Consultant (9,230 XP total) |
 
 The built-in guides and in-app UI are in Simplified Chinese; this English README mirrors the Chinese README so English-speaking users can understand, run and extend the project.
 
@@ -65,7 +66,7 @@ The built-in guides and in-app UI are in Simplified Chinese; this English README
 
 Every lab includes a mission brief, objectives, entry point and demo account, three progressive hints, a complete walkthrough with copyable commands, flag submission, personal notes, OWASP/CWE mapping, impact and remediation, plus related guides and tools. Flags are kept on the server and are never sent to the browser.
 
-### The 18 guides
+### The 19 guides
 
 | No. | Guide | Level | Topics |
 | ---: | --- | --- | --- |
@@ -87,8 +88,9 @@ Every lab includes a mission brief, objectives, entry point and demo account, th
 | 16 | Reporting, scoring and career paths | L4 | Six-part findings, CVSS, remediation, attack-chain narrative, career growth |
 | 17 | OWASP Top 10 2021 field manual | L2 | Ten categories × representative labs × testing tips × fixes |
 | 18 | Toolchain and command reference | L2 | Choosing tools by phase, curl/Burp workflow, automation boundaries, scripting |
+| 19 | Python penetration scripting in practice | L2 | requests sessions, recon automation, UNION/boolean blind SQLi, JWT forging, race conditions, SSRF/OAuth chains, CSRF PoC, raw-path requests and script engineering |
 
-### The 10 capstone projects
+### The 11 capstone projects
 
 | Project | Level | Type | Focus |
 | --- | --- | --- | --- |
@@ -102,6 +104,7 @@ Every lab includes a mission brief, objectives, entry point and demo account, th
 | Cloud-native and CI/CD supply-chain security | L4 | Built-in + external | Built-in `ci-token` plus Kubernetes Goat scenarios |
 | Mobile application penetration testing | L4 | External | InsecureShop / AndroGoat / DIVA with Frida |
 | Red-team capstone and report defense | L4 | Built-in | 48-hour combined assessment, attack chains, final report and presentation |
+| Python penetration scripting workshop | L2 | Built-in | Run and extend 10 scripts: requests, SQLi automation, JWT, races, SSRF/OAuth chains and reporting |
 
 ## Quick start
 
@@ -131,14 +134,49 @@ Command-line examples assume **Git Bash, WSL, Linux or macOS**. In Windows Power
 npm start             # start the console (8400) and the vulnerable range (8401)
 npm run verify        # boot an isolated instance, exploit and submit all 28 labs, verify report export
 npm run test:ui       # browser smoke test driven by a real Chrome
-npm test              # run both suites
+npm run test:python   # run the 10 Python teaching scripts against an isolated range
+npm test              # run verify + UI suites (Python suite is separate)
 ```
 
 `npm run verify` never touches `data/progress.json`: it uses random ports and a temporary progress file, then cleans up.
 
+## Python penetration scripting
+
+A dedicated guide (No. 19, **Python penetration scripting in practice**), a capstone project (**Python penetration scripting workshop**) and **10 runnable scripts** teach how to turn manual findings into reproducible tooling. The scripts live in `scripts/python/` and target the local range by default.
+
+```bash
+python -m venv .venv
+# Git Bash / WSL / Linux / macOS
+source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+
+pip install -r scripts/python/requirements.txt
+python scripts/python/01_recon.py
+python scripts/python/03_sqli_blind.py --delay 0.2
+python scripts/python/04_jwt_forge.py
+python scripts/python/05_race_coupon.py --workers 12
+python scripts/python/06_ssrf_cloud_chain.py
+python scripts/python/07_oauth_chain.py
+```
+
+| Script | Lab(s) | Teaching focus |
+| --- | --- | --- |
+| `01_recon.py` | `recon-backup`, `http-debug`, `js-secret` | robots.txt → backup files, debug headers, secrets in front-end JS |
+| `02_sqli_union.py` | `sqli-union` | response-shape discovery and UNION-based extraction |
+| `03_sqli_blind.py` | `blind-sqli` | boolean blind SQLi with binary search and request counting |
+| `04_jwt_forge.py` | `jwt-weak`, `jwt-kid` | base64url, HMAC-SHA256, weak secret and `kid` traversal |
+| `05_race_coupon.py` | `race-coupon` | `threading.Barrier` synchronized concurrency |
+| `06_ssrf_cloud_chain.py` | `ssrf-cloud` | metadata → token → secrets chain; separate internal base URL |
+| `07_oauth_chain.py` | `oauth-redirect` | redirect_uri abuse, code leak, token exchange |
+| `08_csrf_poc.py` | `csrf-email` | generating an auto-submitting CSRF PoC (browser required) |
+| `09_deser_rce.py` | `deserialization` | unsafe deserialization payload and exfil inbox polling |
+| `10_gateway_bypass.py` | `gateway-bypass` | raw request path with `http.client` when `requests` normalizes `..` |
+
+All scripts accept `--base-url` (for Docker or a deployed server), `--timeout`, `--proxy` (for Burp Suite) and `--insecure`. `06_ssrf_cloud_chain.py` and `09_deser_rce.py` also accept `--internal-base`, the address used by server-side payloads inside the container (usually `http://127.0.0.1:8401`). See `scripts/python/README.md` for prerequisites and usage notes.
+
 ## Docker and real-server deployment
 
-The repository ships a production-ready image definition. Based on `node:24-alpine`, the image runs both the console (8400) and the vulnerable target (8401) in one container as the unprivileged `node` user, includes BusyBox `ping` for the command-injection lab, and writes progress to `/app/data` (a named volume).
+The repository ships a production-ready image definition. Based on `node:24-alpine`, the image runs both the console (8400) and the vulnerable target (8401) in one container as the unprivileged `node` user, includes BusyBox `ping` for the command-injection lab, and writes progress to `/app/state/progress.json` (the `/app/state` directory is a named volume). Source data under `/app/data` stays inside the image, so upgrading the image updates labs, guides and projects without overwriting learning progress.
 
 ### Option A: direct HTTP ports (quickest)
 
@@ -180,8 +218,8 @@ docker compose ps                     # service status (healthcheck included)
 docker compose logs -f breachlab      # application logs
 docker compose restart breachlab      # restart
 docker compose down                   # stop, keep the data volume
-docker compose down -v                # stop and delete progress + target uploads volume
-docker cp breachlab:/app/data/progress.json ./progress-backup.json   # back up progress
+docker compose down -v                # stop and delete the progress volume
+docker cp breachlab:/app/state/progress.json ./progress-backup.json  # back up progress
 
 # Run the isolated 28-lab verification inside the running container
 docker exec breachlab node scripts/verify-labs.js
@@ -191,6 +229,7 @@ Container notes:
 
 - `docker compose up -d` with no `.env` binds ports to `127.0.0.1` only and uses `http://127.0.0.1:8400/8401`, which is ideal for local Docker testing.
 - The image does not bundle Chrome. In a container the stored-XSS review bot uses its deterministic DOM-event fallback; install Chrome in a derived image and set `CHROME_PATH` if you want real headless execution.
+- The image does not include a Python runtime; run the Python teaching scripts from your host (or a separate Python container) with `--base-url` pointing at the published target.
 - The image is verified with `docker build`, `docker compose up -d`, and a full **30 / 30** verification inside the container (28 labs + control plane + scoring). `deploy/Caddyfile` is validated with `caddy validate`.
 - The app intentionally contains RCE-level labs. Containerization limits blast radius but does not make an intentionally vulnerable service safe for arbitrary internet exposure. Restrict access with a firewall allowlist, VPN, or an authenticated gateway in front of Caddy; do not run it on an untrusted public host.
 
@@ -216,10 +255,10 @@ breachlab/
 ├── docker-compose.external.yml   # optional external ranges (Juice Shop / DVWA / WebGoat)
 ├── data/
 │   ├── labs.js                   # 28 labs: metadata, walkthroughs, flags (server-only)
-│   ├── projects.js               # 10 projects and milestones
+│   ├── projects.js               # 11 projects and 44 milestones
 │   ├── tools.js                  # 38 tool commands and payload cheat sheets
 │   └── progress.json             # learning progress (created on first run, gitignored)
-├── content/guides/*.md           # 18 Markdown guides rendered at load time
+├── content/guides/*.md           # 19 Markdown guides rendered at load time
 ├── lib/
 │   ├── markdown.js               # lightweight Markdown renderer (code, tables, TOC)
 │   ├── guides.js                 # guide loading and frontmatter parsing
@@ -235,7 +274,11 @@ breachlab/
 │   └── lab/csrf-attacker.html    # CSRF attack page
 └── scripts/
     ├── verify-labs.js            # 28-lab + control-plane end-to-end verification
-    └── ui-smoke.js               # browser end-to-end smoke test
+    ├── verify-python.js          # runs the 10 Python teaching scripts in isolation
+    ├── ui-smoke.js               # browser end-to-end smoke test
+    └── python/
+        ├── README.md · requirements.txt · common.py
+        └── 01_recon.py … 10_gateway_bypass.py   # 10 Python teaching scripts
 ```
 
 ## Architecture and data flow
@@ -289,13 +332,14 @@ docker compose -f docker-compose.external.yml --profile external up -d
 docker compose -f docker-compose.external.yml --profile external down
 ```
 
-The Active Directory, Kubernetes and mobile projects require isolated environments of your own; see the official links in each project page (GOAD, Kubernetes Goat, InsecureShop / AndroGoat / DIVA). These external ranges are not required for the built-in 28 labs, 18 guides or the report workshop.
+The Active Directory, Kubernetes and mobile projects require isolated environments of your own; see the official links in each project page (GOAD, Kubernetes Goat, InsecureShop / AndroGoat / DIVA). These external ranges are not required for the built-in 28 labs, 19 guides or the report workshop.
 
 ## Verification and tests
 
 - `npm run verify`: starts an isolated instance and executes the **real exploit chain for all 28 labs**, then submits each flag. It also checks that `/api/bootstrap` leaks no flags, the guide API and table of contents, lesson/milestone/note state, report saving, Markdown export (28 findings, tester included, no real flag values), total XP of 7,795 (all labs + one guide + one milestone), and the top rank.
 - `npm run test:ui`: drives a local Chrome with `playwright-core` through Overview → lab search/filter → lab detail (hints, wrong flag, correct flag, completion dialog, notes) → guide loading and mark-as-read → tool search/category switch → project milestone → report edit/save/download → settings rename/reset → real browser CSRF flow (a normal account-page email change must not mark the lab; the attacker page's cross-origin form changes the email and reveals the flag) → mobile navigation drawer and no horizontal overflow.
-- Latest local results: `verify-labs.js` **30 / 30 passed**; `ui-smoke.js` **10 / 10 passed**, with no browser console errors.
+- `npm run test:python`: starts an isolated range and runs all 10 scripts under `scripts/python/`, checking that each expected lab flag is extracted (requires Python 3.9+ and `requests`).
+- Latest local results: `verify-labs.js` **30 / 30 passed**; `ui-smoke.js` **10 / 10 passed**, with no browser console errors; `verify-python.js` **10 / 10 passed**.
 - Container verification: `docker build` succeeds; `docker compose up -d` passes its healthcheck; `docker exec breachlab node scripts/verify-labs.js` passes **30 / 30** inside the container; OAuth and CSRF flows were also exercised through remapped public ports; `deploy/Caddyfile` passes `caddy validate`.
 - Visual QA: the design-taste `inspect.mjs --app` checker was run at 1440 / 768 / 390 px on every main page; final results are 0 FAIL and 0 WARN across all inspected pages. The remaining `lint.mjs --app` notes are deliberate stylesheet decisions (monospace for numbers/IDs, modal shadow, focus ring and milestone numbering).
 - Note: the automated checks and test labels are written in Chinese, matching the in-app language.

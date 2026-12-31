@@ -28,11 +28,12 @@ services:
       CONTROL_PUBLIC_URL: https://${CONTROL_DOMAIN:?Set CONTROL_DOMAIN in .env}
       TARGET_PUBLIC_URL: https://${TARGET_DOMAIN:?Set TARGET_DOMAIN in .env}
       TARGET_INTERNAL_URL: http://127.0.0.1:8401
+      BREACHLAB_PROGRESS: /app/state/progress.json
     expose:
       - "8400"
       - "8401"
     volumes:
-      - breachlab-data:/app/data
+      - breachlab-data:/app/state
     networks:
       - backend
 

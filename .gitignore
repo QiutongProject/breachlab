@@ -4,6 +4,11 @@ data/progress.json
 data/progress.json.*.tmp
 scripts/.verify-progress-*.json
 scripts/.ui-progress-*.json
+scripts/.verify-python-*.json
+scripts/python/out/
+__pycache__/
+*.pyc
+.venv/
 .taste-skill/
 labs/target/uploads/*
 !labs/target/uploads/.gitkeep
