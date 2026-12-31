@@ -4,6 +4,9 @@ node_modules
 .taste-skill
 data/progress.json
 data/progress.json.*.tmp
+data/python-scripts
+data/python-runs.json
+data/python-runs.json.*.tmp
 scripts/.*progress*
 labs/target/uploads/*
 !labs/target/uploads/.gitkeep

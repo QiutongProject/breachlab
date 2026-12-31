@@ -32,6 +32,15 @@
       loadingPython: null,
       pythonError: '',
       pythonEnvBusy: false,
+      pythonScripts: null,
+      pythonScriptsLoading: false,
+      pythonScriptsError: '',
+      pythonScriptId: null,
+      pythonRuns: null,
+      pythonRunning: false,
+      pythonOutputParts: [],
+      pythonRunStatus: '',
+      pythonRunDetail: null,
       tocObserver: null,
       reportDirty: false,
       reportSavedAt: null,
@@ -109,6 +118,10 @@
 
   function getPythonLessonMeta(slug) {
     return ((S.data.pythonModule && S.data.pythonModule.lessons) || []).find((lesson) => lesson.slug === slug) || null;
+  }
+
+  function getPythonScriptById(id) {
+    return ((S.ui && S.ui.pythonScripts) || []).find((script) => script.id === id) || null;
   }
 
   function getProject(id) {
@@ -250,7 +263,10 @@
     const head = parts[0] || 'overview';
     if (head === 'labs') return parts[1] ? { name: 'lab', id: parts[1] } : { name: 'labs', id: null };
     if (head === 'knowledge') return parts[1] ? { name: 'guide', id: parts[1] } : { name: 'knowledge', id: null };
-    if (head === 'python') return parts[1] ? { name: 'pythonLesson', id: parts[1] } : { name: 'python', id: null };
+    if (head === 'python') {
+      if (parts[1] === 'workspace') return { name: 'pythonWorkspace', id: null };
+      return parts[1] ? { name: 'pythonLesson', id: parts[1] } : { name: 'python', id: null };
+    }
     if (head === 'projects') return parts[1] ? { name: 'project', id: parts[1] } : { name: 'projects', id: null };
     if (['overview', 'path', 'tools', 'report', 'settings'].includes(head)) return { name: head, id: null };
     return { name: 'overview', id: null };
@@ -259,7 +275,7 @@
   function navKey(route) {
     if (route.name === 'lab') return 'labs';
     if (route.name === 'guide') return 'knowledge';
-    if (route.name === 'pythonLesson') return 'python';
+    if (route.name === 'pythonLesson' || route.name === 'pythonWorkspace') return 'python';
     if (route.name === 'project') return 'projects';
     return route.name;
   }
@@ -1377,7 +1393,8 @@
           <p class="sub">${esc(mod.summary)} ${esc(mod.description)}</p>
         </div>
         <div class="page-actions">
-          <a class="btn btn-secondary" href="#/labs" >${icon('terminal', 14)}去靶场验证</a>
+          <a class="btn btn-primary" href="#/python/workspace">${icon('code', 14)}脚本工坊</a>
+          <a class="btn btn-secondary" href="#/labs">${icon('terminal', 14)}去靶场验证</a>
         </div>
       </div>
       <div class="kpi-band">
@@ -1487,6 +1504,333 @@
           ${relatedLabs.length ? `<div class="guide-related"><div class="group-head"><h2>关联靶场</h2><span class="group-meta">${relatedLabs.length} 个关卡</span></div><div class="panel">${relatedLabs.map((lab) => `<a class="path-lab-row" href="#/labs/${lab.id}"><span class="path-lab-main"><span class="row-title">${esc(lab.title)}</span><span class="row-sub">${esc(lab.category)} · 约 ${lab.minutes} 分钟</span></span><span class="path-lab-side"><span class="mono muted">+${lab.points}</span><span class="pill ${isSolved(lab.id) ? 'pill-positive' : 'pill-neutral'}">${isSolved(lab.id) ? '已通关' : '待挑战'}</span>${icon('chevronRight', 14)}</span></a>`).join('')}</div></div>` : ''}
         </div>
       </div>`;
+  }
+
+  // ───────────────────────────── Python 脚本工坊 ─────────────────────────────
+
+  function ensurePythonWorkspaceData() {
+    if (S.ui.pythonScripts && S.ui.pythonRuns) return;
+    if (S.ui.pythonScriptsLoading) return;
+    S.ui.pythonScriptsLoading = true;
+    S.ui.pythonScriptsError = '';
+    Promise.all([api('/api/python/scripts'), api('/api/python/runs')])
+      .then(([scriptsRes, runsRes]) => {
+        S.ui.pythonScripts = scriptsRes.scripts || [];
+        S.ui.pythonRuns = runsRes.runs || [];
+        if (!S.ui.pythonScriptId || !getPythonScriptById(S.ui.pythonScriptId)) {
+          S.ui.pythonScriptId = S.ui.pythonScripts[0] ? S.ui.pythonScripts[0].id : null;
+        }
+        S.ui.pythonScriptsLoading = false;
+        if (S.route.name === 'pythonWorkspace') renderApp({ preserveScroll: true });
+      })
+      .catch((error) => {
+        S.ui.pythonScriptsLoading = false;
+        S.ui.pythonScriptsError = error.message;
+        if (S.route.name === 'pythonWorkspace') renderApp({ preserveScroll: true });
+      });
+  }
+
+  function currentPythonScript() {
+    if (!S.ui.pythonScripts) return null;
+    const id = S.ui.pythonScriptId || (S.ui.pythonScripts[0] && S.ui.pythonScripts[0].id);
+    return getPythonScriptById(id);
+  }
+
+  function pythonScriptItemHtml(script) {
+    const active = script.id === S.ui.pythonScriptId;
+    return `
+      <div class="python-script-item ${active ? 'active' : ''}">
+        <button class="python-script-select" type="button" data-action="select-python-script" data-id="${script.id}">
+          <span class="python-script-name-text">${esc(script.name)}</span>
+          <span class="python-script-meta mono">${fmtRelative(script.updatedAt)}</span>
+        </button>
+        <button class="icon-btn python-script-delete" type="button" data-action="delete-python-script" data-id="${script.id}" aria-label="删除脚本 ${esc(script.name)}" title="删除脚本">${icon('close', 14)}</button>
+      </div>`;
+  }
+
+  function pythonRunDetailHtml(run) {
+    const hasOutput = Boolean(run.stdout || run.stderr);
+    const outputHtml = hasOutput
+      ? `${esc(run.stdout || '')}${run.stderr ? `<span class="python-stderr">${esc(run.stderr)}</span>` : ''}`
+      : '<span class="python-output-placeholder">没有输出。</span>';
+    return `
+      <div class="python-history-detail">
+        <div class="panel-head"><h3 class="panel-title">运行输出</h3><span class="panel-sub mono">${esc(run.python || '')}</span></div>
+        <pre class="python-output">${outputHtml}</pre>
+        ${run.error ? `<p class="python-run-error">${esc(run.error)}</p>` : ''}
+        <details class="python-history-code"><summary>查看本次运行的代码</summary><pre>${esc(run.scriptCode || '')}</pre></details>
+      </div>`;
+  }
+
+  function pythonRunRowHtml(run) {
+    const expanded = Boolean(S.ui.pythonRunDetail && S.ui.pythonRunDetail.id === run.id);
+    const statusLabel = run.timedOut ? '超时' : (run.cancelled ? '已取消' : (run.exitCode === 0 ? '成功' : '失败'));
+    const statusClass = run.exitCode === 0 ? 'pill-positive' : 'pill-severe';
+    return `
+      <div class="python-history-item">
+        <div class="python-history-row">
+          <div class="python-history-main">
+            <div class="python-history-head">
+              <span class="row-title">${esc(run.scriptName || '未知脚本')}</span>
+              <span class="pill ${statusClass}">${statusLabel}</span>
+            </div>
+            <div class="python-history-meta mono">${fmtDateTime(run.startedAt)} · ${run.durationMs} ms · 退出码 ${run.exitCode === null || run.exitCode === undefined ? '—' : run.exitCode}</div>
+            ${(run.flags || []).length ? `<div class="python-history-flags">${run.flags.map((flag) => `<span class="pill pill-positive mono">${esc(flag)}</span>`).join('')}</div>` : ''}
+          </div>
+          <button class="btn btn-secondary btn-sm" type="button" data-action="view-python-run" data-id="${run.id}">${expanded ? '收起输出' : '查看输出'}</button>
+        </div>
+        ${expanded ? pythonRunDetailHtml(S.ui.pythonRunDetail) : ''}
+      </div>`;
+  }
+
+  function renderPythonWorkspace() {
+    ensurePythonWorkspaceData();
+    const envReady = Boolean(S.data.pythonModule.env && S.data.pythonModule.env.ok);
+    const head = `
+      <div class="page-head">
+        <div>
+          <span class="eyebrow">Python 脚本模块</span>
+          <h1>脚本工坊</h1>
+          <p class="sub">在浏览器里编写、保存和运行多条 Python 脚本。Node 会选择可用的 Python 解释器启动子进程，stdout / stderr 实时回显，脚本与运行历史保存在进度目录。</p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn-secondary" href="#/python">${icon('book', 14)}课时目录</a>
+          <button class="btn btn-primary" type="button" data-action="new-python-script">${icon('code', 14)}新建脚本</button>
+        </div>
+      </div>`;
+
+    if (S.ui.pythonScriptsError) {
+      return `${head}<div class="panel empty-panel"><h2>脚本列表加载失败</h2><p>${esc(S.ui.pythonScriptsError)}</p><button class="btn btn-secondary" type="button" data-action="reload-python-workspace">重试</button></div>`;
+    }
+    if (!S.ui.pythonScripts || !S.ui.pythonRuns) {
+      return `${head}<div class="panel guide-loading"><span class="mini-label">正在加载</span><h2>脚本工坊</h2><p>读取用户脚本与运行历史…</p><div class="skeleton-line" style="width:82%"></div><div class="skeleton-line" style="width:96%"></div><div class="skeleton-line" style="width:73%"></div></div>`;
+    }
+
+    const scripts = S.ui.pythonScripts;
+    const active = currentPythonScript();
+    const outputParts = S.ui.pythonOutputParts || [];
+    const outputHtml = outputParts.length
+      ? outputParts.map((part) => part.type === 'stderr' ? `<span class="python-stderr">${esc(part.data)}</span>` : esc(part.data)).join('')
+      : '<span class="python-output-placeholder">点击“保存并运行”后，输出与错误信息会实时显示在这里。</span>';
+    const statusLabel = S.ui.pythonRunStatus || (envReady ? '环境已就绪' : '运行环境未就绪，请先配置 Python 与 requests');
+    const statusError = /失败|错误|超时|取消|未就绪/.test(statusLabel);
+    const runs = S.ui.pythonRuns;
+
+    const workspace = active
+      ? `
+        <div class="python-workspace">
+          <aside class="panel python-script-panel">
+            <div class="panel-head"><h2 class="panel-title">我的脚本</h2><span class="panel-sub mono">${scripts.length}</span></div>
+            <div class="python-script-list" id="python-script-list">${scripts.map(pythonScriptItemHtml).join('')}</div>
+          </aside>
+          <section class="panel python-editor-panel">
+            <div class="python-editor-head">
+              <input class="input python-script-name" id="python-script-name" value="${esc(active.name)}" maxlength="80" placeholder="脚本名称" aria-label="脚本名称" ${S.ui.pythonRunning ? 'disabled' : ''}>
+              <div class="page-actions">
+                <button class="btn btn-secondary btn-sm" type="button" data-action="save-python-script" ${S.ui.pythonRunning ? 'disabled' : ''}>${icon('check', 13)}保存</button>
+                <button class="btn btn-primary btn-sm" type="button" data-action="run-python-script" ${S.ui.pythonRunning ? 'disabled' : ''}>${icon('terminal', 13)}${S.ui.pythonRunning ? '运行中…' : '保存并运行'}</button>
+              </div>
+            </div>
+            <textarea id="python-script-code" class="python-code-editor mono" spellcheck="false" aria-label="Python 代码" ${S.ui.pythonRunning ? 'readonly' : ''}>${esc(active.code)}</textarea>
+            <div class="python-editor-foot">
+              <span class="mini-label">保存位置：进度目录/python-scripts/${esc(active.id)}.py</span>
+              <span class="python-run-status ${S.ui.pythonRunning ? 'is-running' : statusError ? 'is-error' : ''}" id="python-run-status">${esc(statusLabel)}</span>
+            </div>
+          </section>
+        </div>
+        <div class="panel python-console">
+          <div class="panel-head"><div><h2 class="panel-title">实时输出</h2><span class="panel-sub" id="python-console-meta">${S.ui.pythonRunning ? '运行中 · 流式输出' : 'stdout / stderr'}</span></div></div>
+          <pre class="python-output" id="python-output">${outputHtml}</pre>
+        </div>`
+      : `<div class="panel empty-panel python-empty"><span class="mini-label">还没有脚本</span><h2>开始编写第一个 Python 脚本</h2><p>点击“新建脚本”会创建一个带有 requests 示例的模板，保存后可在进度目录中找到对应的 .py 文件。</p><button class="btn btn-primary" type="button" data-action="new-python-script">${icon('code', 14)}新建脚本</button></div>`;
+
+    return `${head}
+      ${!envReady ? pythonEnvPanelHtml() : ''}
+      ${workspace}
+      <div class="group-head"><h2>运行历史</h2><span class="group-meta">${runs.length} 条记录 · flag 自动保存</span></div>
+      <div class="panel python-history">${runs.length ? runs.map(pythonRunRowHtml).join('') : '<div class="empty-panel"><p>还没有运行记录。保存并运行一个脚本后，输出、退出码和返回的 flag 会出现在这里。</p></div>'}</div>`;
+  }
+
+  async function savePythonDraft(silent = false) {
+    const active = currentPythonScript();
+    if (!active) return null;
+    const nameEl = document.getElementById('python-script-name');
+    const codeEl = document.getElementById('python-script-code');
+    const name = nameEl ? nameEl.value.trim() : active.name;
+    const code = codeEl ? codeEl.value : active.code;
+    if (name === active.name && code === active.code) {
+      if (!silent) toast('脚本没有修改');
+      return active;
+    }
+    try {
+      const res = await api(`/api/python/scripts/${encodeURIComponent(active.id)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ name, code }),
+      });
+      const updated = res.script;
+      S.ui.pythonScripts = S.ui.pythonScripts.map((script) => (script.id === updated.id ? updated : script));
+      if (!silent) {
+        toast('脚本已保存');
+        renderApp({ preserveScroll: true });
+      }
+      return updated;
+    } catch (error) {
+      toast(error.message || '保存失败');
+      return null;
+    }
+  }
+
+  function openDeleteScriptModal(id) {
+    const script = getPythonScriptById(id);
+    if (!script) return;
+    const modal = document.getElementById('modal');
+    modal.innerHTML = `
+      <div class="modal-body">
+        <div class="modal-top"><span class="pill pill-severe">删除脚本</span><button class="icon-btn" type="button" data-action="close-modal" aria-label="关闭">${icon('close', 16)}</button></div>
+        <h2 id="modal-title">删除脚本？</h2>
+        <p class="modal-lead">将删除脚本“${esc(script.name)}”及其保存的 .py 文件。运行历史会保留。操作无法撤销。</p>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" type="button" data-action="close-modal">取消</button>
+          <button class="btn btn-danger" type="button" data-action="confirm-delete-python-script" data-id="${script.id}">确认删除</button>
+        </div>
+      </div>`;
+    if (!modal.open) modal.showModal();
+  }
+
+  async function viewPythonRun(id) {
+    if (S.ui.pythonRunDetail && S.ui.pythonRunDetail.id === id) {
+      S.ui.pythonRunDetail = null;
+      renderApp({ preserveScroll: true });
+      return;
+    }
+    try {
+      const res = await api(`/api/python/runs/${encodeURIComponent(id)}`);
+      S.ui.pythonRunDetail = res.run;
+      renderApp({ preserveScroll: true });
+    } catch (error) {
+      toast(error.message || '加载运行记录失败');
+    }
+  }
+
+  async function runCurrentPythonScript() {
+    if (S.ui.pythonRunning) return;
+    const active = currentPythonScript();
+    if (!active) {
+      toast('请先新建脚本');
+      return;
+    }
+    const saved = await savePythonDraft(true);
+    if (!saved) return;
+
+    S.ui.pythonRunning = true;
+    S.ui.pythonOutputParts = [];
+    S.ui.pythonRunStatus = '正在启动 Python…';
+    S.ui.pythonRunDetail = null;
+    renderApp({ preserveScroll: true });
+
+    const outputEl = document.getElementById('python-output');
+    const statusEl = document.getElementById('python-run-status');
+    const metaEl = document.getElementById('python-console-meta');
+    let firstChunk = true;
+    const appendOutput = (type, text) => {
+      if (!text) return;
+      S.ui.pythonOutputParts.push({ type, data: text });
+      if (!outputEl) return;
+      if (firstChunk) {
+        outputEl.textContent = '';
+        firstChunk = false;
+      }
+      const span = document.createElement('span');
+      if (type === 'stderr') span.className = 'python-stderr';
+      span.textContent = text;
+      outputEl.appendChild(span);
+      outputEl.scrollTop = outputEl.scrollHeight;
+    };
+
+    let exitEvent = null;
+    try {
+      const response = await fetch(`/api/python/scripts/${encodeURIComponent(active.id)}/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      if (!response.ok) {
+        let message = `运行请求失败（${response.status}）`;
+        try {
+          const data = await response.json();
+          if (data.error) message = data.error;
+        } catch {
+          /* ignore */
+        }
+        throw new Error(message);
+      }
+      if (!response.body) throw new Error('浏览器不支持流式响应');
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let newline;
+        while ((newline = buffer.indexOf('\n')) >= 0) {
+          const line = buffer.slice(0, newline).trim();
+          buffer = buffer.slice(newline + 1);
+          if (!line) continue;
+          let event;
+          try {
+            event = JSON.parse(line);
+          } catch {
+            continue;
+          }
+          if (event.type === 'start') {
+            S.ui.pythonRunStatus = `运行中 · Python ${event.python}`;
+            if (statusEl) statusEl.textContent = S.ui.pythonRunStatus;
+            if (metaEl) metaEl.textContent = `运行中 · ${event.python}`;
+          } else if (event.type === 'stdout' || event.type === 'stderr') {
+            appendOutput(event.type, event.data);
+          } else if (event.type === 'notice' || event.type === 'error') {
+            appendOutput('stderr', `\n[${event.type}] ${event.message}\n`);
+            if (event.type === 'error') {
+              S.ui.pythonRunStatus = event.message;
+              if (statusEl) statusEl.textContent = S.ui.pythonRunStatus;
+            }
+          } else if (event.type === 'exit') {
+            exitEvent = event;
+            const flagCount = (event.flags || []).length;
+            if (event.exitCode === 0) {
+              S.ui.pythonRunStatus = `运行完成（退出码 0，${event.durationMs} ms${flagCount ? `，发现 ${flagCount} 个 flag` : ''}）`;
+            } else {
+              S.ui.pythonRunStatus = `运行失败（退出码 ${event.exitCode === null ? '—' : event.exitCode}${event.error ? `：${event.error}` : ''}）`;
+            }
+            if (statusEl) {
+              statusEl.textContent = S.ui.pythonRunStatus;
+              statusEl.classList.toggle('is-error', event.exitCode !== 0);
+              statusEl.classList.toggle('is-running', false);
+            }
+            if (metaEl) metaEl.textContent = event.exitCode === 0 ? '运行结束' : '运行出错';
+            if (flagCount) toast(`运行完成，发现 ${flagCount} 个 flag`);
+          }
+        }
+      }
+      if (!exitEvent) {
+        S.ui.pythonRunStatus = '运行结束（未收到结束事件）';
+      }
+      try {
+        const runsRes = await api('/api/python/runs');
+        S.ui.pythonRuns = runsRes.runs || [];
+      } catch {
+        /* 历史刷新失败不阻断结果展示 */
+      }
+    } catch (error) {
+      S.ui.pythonRunStatus = `运行失败：${error.message || '未知错误'}`;
+      appendOutput('stderr', `\n[error] ${error.message || '未知错误'}\n`);
+      toast(error.message || '运行失败');
+    } finally {
+      S.ui.pythonRunning = false;
+      renderApp({ preserveScroll: true });
+    }
   }
 
   // ───────────────────────────── 工具速查 ─────────────────────────────
@@ -1892,6 +2236,7 @@
     else if (route.name === 'guide') html = renderGuidePage();
     else if (route.name === 'python') html = renderPython();
     else if (route.name === 'pythonLesson') html = renderPythonLessonPage();
+    else if (route.name === 'pythonWorkspace') html = renderPythonWorkspace();
     else if (route.name === 'tools') html = renderTools();
     else if (route.name === 'report') html = renderReport();
     else if (route.name === 'settings') html = renderSettings();
@@ -2104,6 +2449,104 @@
         S.pythonCache.delete(actionEl.dataset.slug);
         S.ui.pythonError = '';
         S.ui.loadingPython = null;
+        renderApp({ preserveScroll: true });
+        break;
+      }
+      case 'new-python-script': {
+        prevent();
+        if (S.ui.pythonRunning) break;
+        let saved = null;
+        if (currentPythonScript()) {
+          saved = await savePythonDraft(true);
+          if (!saved) break;
+        }
+        try {
+          const name = `新脚本 ${(S.ui.pythonScripts || []).length + 1}`;
+          const res = await api('/api/python/scripts', { method: 'POST', body: JSON.stringify({ name }) });
+          S.ui.pythonScripts = [res.script, ...(S.ui.pythonScripts || [])];
+          S.ui.pythonScriptId = res.script.id;
+          S.ui.pythonRunDetail = null;
+          S.ui.pythonOutputParts = [];
+          S.ui.pythonRunStatus = '';
+          renderApp({ preserveScroll: true });
+          toast('已新建脚本');
+        } catch (error) {
+          toast(error.message || '新建脚本失败');
+        }
+        break;
+      }
+      case 'select-python-script': {
+        prevent();
+        if (S.ui.pythonRunning) {
+          toast('脚本正在运行，请等待结束');
+          break;
+        }
+        const targetId = actionEl.dataset.id;
+        const current = currentPythonScript();
+        if (current && current.id !== targetId) {
+          const saved = await savePythonDraft(true);
+          if (!saved) break;
+        }
+        S.ui.pythonScriptId = targetId;
+        S.ui.pythonRunDetail = null;
+        S.ui.pythonOutputParts = [];
+        S.ui.pythonRunStatus = '';
+        renderApp({ preserveScroll: true });
+        break;
+      }
+      case 'save-python-script': {
+        prevent();
+        await savePythonDraft(false);
+        break;
+      }
+      case 'run-python-script': {
+        prevent();
+        await runCurrentPythonScript();
+        break;
+      }
+      case 'delete-python-script': {
+        prevent();
+        if (S.ui.pythonRunning) {
+          toast('脚本正在运行，请等待结束');
+          break;
+        }
+        openDeleteScriptModal(actionEl.dataset.id);
+        break;
+      }
+      case 'confirm-delete-python-script': {
+        prevent();
+        const deleteId = actionEl.dataset.id;
+        closeModal();
+        try {
+          if (S.ui.pythonScriptId !== deleteId && currentPythonScript()) {
+            await savePythonDraft(true);
+          }
+          await api(`/api/python/scripts/${encodeURIComponent(deleteId)}`, { method: 'DELETE' });
+          S.ui.pythonScripts = (S.ui.pythonScripts || []).filter((script) => script.id !== deleteId);
+          if (S.ui.pythonScriptId === deleteId) {
+            S.ui.pythonScriptId = S.ui.pythonScripts[0] ? S.ui.pythonScripts[0].id : null;
+            S.ui.pythonRunDetail = null;
+            S.ui.pythonOutputParts = [];
+            S.ui.pythonRunStatus = '';
+          }
+          renderApp({ preserveScroll: true });
+          toast('脚本已删除');
+        } catch (error) {
+          toast(error.message || '删除脚本失败');
+        }
+        break;
+      }
+      case 'view-python-run': {
+        prevent();
+        await viewPythonRun(actionEl.dataset.id);
+        break;
+      }
+      case 'reload-python-workspace': {
+        prevent();
+        S.ui.pythonScripts = null;
+        S.ui.pythonRuns = null;
+        S.ui.pythonScriptsError = '';
+        S.ui.pythonScriptsLoading = false;
         renderApp({ preserveScroll: true });
         break;
       }

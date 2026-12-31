@@ -1,6 +1,6 @@
 {
   "name": "breachlab",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "断界 BreachLab · 从初学到专业全等级覆盖的本地渗透测试实训靶场",
   "main": "server.js",

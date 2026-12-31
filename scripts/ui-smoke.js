@@ -19,7 +19,8 @@ const FLAG_RECON = LABS.find((lab) => lab.id === 'recon-backup').flag;
 const CPORT = Number(process.env.UI_CONTROL_PORT || 29640 + Math.floor(Math.random() * 200));
 const TPORT = CPORT + 1;
 const BASE = `http://127.0.0.1:${CPORT}`;
-const PROGRESS_FILE = path.join(ROOT, 'scripts', `.ui-progress-${process.pid}.json`);
+const UI_TMP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'breachlab-ui-'));
+const PROGRESS_FILE = path.join(UI_TMP_DIR, 'progress.json');
 const SHOTS_DIR = path.join(ROOT, '.taste-skill', 'ui');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -209,6 +210,52 @@ async function main() {
       await page.screenshot({ path: path.join(SHOTS_DIR, '04b-python-module.png') });
     });
 
+    await step('Python 脚本工坊：新建、编辑、流式运行、历史 flag 与删除', async () => {
+      await page.locator('a[href="#/python/workspace"]').click();
+      await page.waitForFunction(() => location.hash === '#/python/workspace');
+      await page.waitForSelector('.python-empty');
+      await page.locator('button[data-action="new-python-script"]').first().click();
+      await page.waitForSelector('#python-script-code');
+      await page.fill('#python-script-name', 'UI 验证脚本');
+      const code = [
+        'import os, sys, time, requests',
+        'base = os.environ.get("BREACHLAB_TARGET_URL", "http://127.0.0.1:8401")',
+        'resp = requests.get(base + "/api/status", headers={"X-Debug": "true"}, timeout=10)',
+        'print("ui-first", flush=True)',
+        'time.sleep(0.5)',
+        'print("ui-stderr", file=sys.stderr, flush=True)',
+        'print("debug:", resp.json().get("debug", {}).get("flag"), flush=True)',
+      ].join('\n');
+      await page.fill('#python-script-code', code);
+      await page.locator('button[data-action="run-python-script"]').click();
+      await page.waitForFunction(() => {
+        const output = document.getElementById('python-output');
+        const status = document.getElementById('python-run-status');
+        return output && status && output.textContent.includes('FLAG{debug_header_2f9e}') && status.textContent.includes('运行完成');
+      }, null, { timeout: 20000 });
+      const consoleText = await page.locator('#python-output').innerText();
+      if (!consoleText.includes('ui-first') || !consoleText.includes('ui-stderr')) throw new Error('实时输出缺少 stdout/stderr 内容');
+      const historyText = await page.locator('.python-history').innerText();
+      if (!historyText.includes('FLAG{debug_header_2f9e}')) throw new Error('运行历史未显示返回的 flag');
+      await page.locator('.python-history-item button[data-action="view-python-run"]').first().click();
+      await page.waitForSelector('.python-history-detail');
+      const detailText = await page.locator('.python-history-detail').innerText();
+      if (!detailText.includes('ui-first') || !detailText.includes('ui-stderr')) throw new Error('历史详情缺少运行输出');
+      await page.fill('#python-script-name', 'UI 验证脚本（已编辑）');
+      await page.fill('#python-script-code', 'print("edited-ok")');
+      await page.locator('button[data-action="save-python-script"]').click();
+      await page.waitForFunction(() => {
+        const el = document.querySelector('.python-script-item.active .python-script-name-text');
+        return el && el.textContent.includes('已编辑');
+      });
+      await page.locator('.python-script-item.active .python-script-delete').click();
+      await page.waitForSelector('#modal[open]');
+      await page.locator('#modal button[data-action="confirm-delete-python-script"]').click();
+      await page.waitForSelector('.python-empty');
+      if ((await page.locator('.python-history-item').count()) < 1) throw new Error('删除脚本后运行历史应保留');
+      await page.screenshot({ path: path.join(SHOTS_DIR, '04c-python-workspace.png') });
+    });
+
     await step('工具速查：默认分类、搜索与分类切换', async () => {
       await page.locator('a.nav-link', { hasText: '工具速查' }).click();
       await page.waitForFunction(() => location.hash === '#/tools');
@@ -344,7 +391,7 @@ async function main() {
     try { if (browser) await browser.close(); } catch { /* ignore */ }
     try { child.kill(); } catch { /* ignore */ }
     await sleep(250);
-    try { fs.rmSync(PROGRESS_FILE, { force: true }); } catch { /* ignore */ }
+    try { fs.rmSync(UI_TMP_DIR, { recursive: true, force: true }); } catch { /* ignore */ }
   }
 }
 

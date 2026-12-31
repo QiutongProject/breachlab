@@ -15,7 +15,7 @@ A **local penetration-testing training range** covering every level from beginne
 | --- | ---: | --- |
 | Built-in labs | 28 | 4 levels × 7 labs, 10 skill categories, 100–500 XP each, 7,750 XP total |
 | Guides | 18 | About 44,000 Chinese characters, from HTTP basics to Active Directory, cloud-native, mobile and reporting |
-| Python scripting module | 10 lessons | Independent entry (`#/python`), own catalog and progress tracking, 10 runnable scripts, 20 XP per lesson |
+| Python scripting module | 10 lessons + workshop | Independent entry (`#/python`), own catalog/progress, in-browser script editor and run history at `#/python/workspace`, 20 XP per lesson |
 | Capstone projects | 11 | 44 milestones, combining built-in labs with optional external ranges, 1,100 XP total |
 | Command reference | 38 | Recon, web, auth/passwords, post-exploitation, mobile/RE, cloud-native and payload cheat sheets |
 | Progression | 6 ranks | Trainee → Junior Security Engineer → Penetration Tester → Senior Penetration Tester → Security Expert → Principal Security Consultant (9,410 XP total) |
@@ -145,6 +145,19 @@ Python scripting is a **separate learning module**, not part of the general guid
 
 When the console starts, it automatically checks the Python runtime and the `requests` dependency, logs the result, and exposes it to the UI (`Python 脚本` → environment panel) and `/healthz`. If Python is missing or too old, or `requests` is absent, the startup log and the module page show exact installation commands; reading the lessons still works. Click **重新检查** on the module page (or call `/api/python/status`) to re-run the check. The scripts live in `scripts/python/` and target the local range by default.
 
+### Script workshop (`#/python/workspace`)
+
+The module includes an in-browser **script workshop**:
+
+- create multiple scripts, edit the name/code, save, run, and delete them; scripts are stored as real `.py` files in the progress directory (`python-scripts/<id>.py`, or `/app/state/python-scripts/` in Docker);
+- the Node server resolves the Python interpreter (project `.venv`, `python3`, `python` or `py -3`) and spawns a subprocess for the chosen saved script;
+- stdout and stderr stream back in real time over NDJSON (`fetch` stream), with exit code, timeout and error display;
+- runs are stored in `python-runs.json` in the progress directory (last 100 runs), including code snapshot, stdout, stderr, exit code, duration and extracted `FLAG{...}` values;
+- the history panel shows each run, its returned flags and a detail view with output/error and the exact code;
+- APIs: `GET/POST /api/python/scripts`, `GET/PUT/DELETE /api/python/scripts/:id`, `POST /api/python/scripts/:id/run`, `GET /api/python/runs`, `GET /api/python/runs/:id`.
+
+User scripts run with `BREACHLAB_TARGET_URL` pointing at the internal target (usually `http://127.0.0.1:8401`), working directory at the repository root, and `scripts/python` on `PYTHONPATH`. A default 30-second timeout applies (override with `PYTHON_RUN_TIMEOUT_MS`, 1–300 seconds); output is capped at 200 KB per stream. The Node Docker image includes Python 3 and `requests`.
+
 ```bash
 python -m venv .venv
 # Git Bash / WSL / Linux / macOS
@@ -177,7 +190,7 @@ All scripts accept `--base-url` (for Docker or a deployed server), `--timeout`, 
 
 ## Docker and real-server deployment
 
-The repository ships a production-ready image definition. Based on `node:24-alpine`, the image runs both the console (8400) and the vulnerable target (8401) in one container as the unprivileged `node` user, includes BusyBox `ping` for the command-injection lab, and writes progress to `/app/state/progress.json` (the `/app/state` directory is a named volume). Source data under `/app/data` stays inside the image, so upgrading the image updates labs, guides and projects without overwriting learning progress.
+The repository ships a production-ready image definition. Based on `node:24-alpine`, the image runs both the console (8400) and the vulnerable target (8401) in one container as the unprivileged `node` user, includes BusyBox `ping` and Python 3 with `requests`, and writes progress/user scripts/run history to `/app/state` (a named volume: progress at `/app/state/progress.json`, user scripts at `/app/state/python-scripts/`). Source data under `/app/data` stays inside the image, so upgrading the image updates labs, guides and projects without overwriting learning progress or saved scripts.
 
 ### Option A: direct HTTP ports (quickest)
 
@@ -230,7 +243,7 @@ Container notes:
 
 - `docker compose up -d` with no `.env` binds ports to `127.0.0.1` only and uses `http://127.0.0.1:8400/8401`, which is ideal for local Docker testing.
 - The image does not bundle Chrome. In a container the stored-XSS review bot uses its deterministic DOM-event fallback; install Chrome in a derived image and set `CHROME_PATH` if you want real headless execution.
-- The image does not include a Python runtime; run the Python teaching scripts from your host (or a separate Python container) with `--base-url` pointing at the published target.
+- The image includes Python 3 and `requests`, so the script workshop and startup environment check work inside the container as well; host `python scripts/python/*.py` usage remains available against the published target.
 - The image is verified with `docker build`, `docker compose up -d`, and a full **30 / 30** verification inside the container (28 labs + control plane + scoring). `deploy/Caddyfile` is validated with `caddy validate`.
 - The app intentionally contains RCE-level labs. Containerization limits blast radius but does not make an intentionally vulnerable service safe for arbitrary internet exposure. Restrict access with a firewall allowlist, VPN, or an authenticated gateway in front of Caddy; do not run it on an untrusted public host.
 
@@ -265,7 +278,9 @@ breachlab/
 │   ├── markdown.js               # lightweight Markdown renderer (code, tables, TOC)
 │   ├── guides.js                 # guide loading and frontmatter parsing
 │   ├── python-module.js          # independent Python module loader/catalog
-│   ├── python-env.js             # startup check for Python + requests
+│   ├── python-env.js             # Python + requests detection/resolution
+│   ├── python-scripts.js         # user script CRUD + run-history persistence
+│   ├── python-runner.js          # spawn Python and stream stdout/stderr/exit
 │   ├── progress.js               # progress/XP/ranks/projects/Python/report state
 │   └── report.js                 # Markdown report generator
 ├── labs/target/
@@ -278,7 +293,7 @@ breachlab/
 │   └── lab/csrf-attacker.html    # CSRF attack page
 └── scripts/
     ├── verify-labs.js            # 28-lab + control-plane end-to-end verification
-    ├── verify-python.js          # runs the 10 Python teaching scripts in isolation
+    ├── verify-python.js          # 10 teaching scripts + script-workshop end-to-end verification
     ├── ui-smoke.js               # browser end-to-end smoke test
     └── python/
         ├── README.md · requirements.txt · common.py
@@ -341,10 +356,10 @@ The Active Directory, Kubernetes and mobile projects require isolated environmen
 ## Verification and tests
 
 - `npm run verify`: starts an isolated instance and executes the **real exploit chain for all 28 labs**, then submits each flag. It also checks that `/api/bootstrap` leaks no flags, the guide API and table of contents, the independent Python module (10 lessons, lesson API and environment status), Python/guide/milestone/note progress, report saving, Markdown export (28 findings, tester included, no real flag values), total XP of 7,795 (all labs + one guide + one milestone), and the top rank.
-- `npm run test:ui`: drives a local Chrome with `playwright-core` through Overview → lab search/filter → lab detail (hints, wrong flag, correct flag, completion dialog, notes) → guide loading and mark-as-read → independent Python module (entry, 10-lesson catalog, environment panel, lesson content, marking complete and progress) → tool search/category switch → project milestone → report edit/save/download → settings rename/reset → real browser CSRF flow (a normal account-page email change must not mark the lab; the attacker page's cross-origin form changes the email and reveals the flag) → mobile navigation drawer and no horizontal overflow.
-- `npm run test:python`: starts an isolated range and runs all 10 scripts under `scripts/python/`, checking that each expected lab flag is extracted (requires Python 3.9+ and `requests`).
-- Latest local results: `verify-labs.js` **30 / 30 passed**; `ui-smoke.js` **11 / 11 passed**, with no browser console errors; `verify-python.js` **10 / 10 passed**.
-- Container verification: `docker build` succeeds; `docker compose up -d` passes its healthcheck; `docker exec breachlab node scripts/verify-labs.js` passes **30 / 30** inside the container; OAuth and CSRF flows were also exercised through remapped public ports; `deploy/Caddyfile` passes `caddy validate`. Inside the container, the startup log reports that Python is unavailable (the image has no Python runtime); the module page shows setup hints while lessons remain readable.
+- `npm run test:ui`: drives a local Chrome with `playwright-core` through Overview → lab search/filter → lab detail (hints, wrong flag, correct flag, completion dialog, notes) → guide loading and mark-as-read → independent Python module (entry, 10-lesson catalog, environment panel, lesson content, marking complete and progress) → script workshop (new script, edit, streaming run, history flags/details, delete) → tool search/category switch → project milestone → report edit/save/download → settings rename/reset → real browser CSRF flow (a normal account-page email change must not mark the lab; the attacker page's cross-origin form changes the email and reveals the flag) → mobile navigation drawer and no horizontal overflow.
+- `npm run test:python`: starts an isolated range and runs all 10 scripts under `scripts/python/`, then verifies the script workshop end-to-end — create/edit/delete scripts, streaming stdout/stderr with timing, timeout/exit events, saved `.py` file and run history with returned flags (requires Python 3.9+ and `requests`).
+- Latest local results: `verify-labs.js` **30 / 30 passed**; `ui-smoke.js` **12 / 12 passed**, with no browser console errors; `verify-python.js` **11 / 11 passed** (10 teaching scripts + script workshop).
+- Container verification: `docker build` succeeds; `docker compose up -d` passes its healthcheck; Python 3 + `requests` are present and the startup check passes; `docker exec breachlab node scripts/verify-labs.js` passes **30 / 30** and `verify-python.js` passes **11 / 11** inside the container; OAuth and CSRF flows were also exercised through remapped public ports; `deploy/Caddyfile` passes `caddy validate`.
 - Visual QA: the design-taste `inspect.mjs --app` checker was run at 1440 / 768 / 390 px on every main page; final results are 0 FAIL and 0 WARN across all inspected pages. The remaining `lint.mjs --app` notes are deliberate stylesheet decisions (monospace for numbers/IDs, modal shadow, focus ring and milestone numbering).
 - Note: the automated checks and test labels are written in Chinese, matching the in-app language.
 

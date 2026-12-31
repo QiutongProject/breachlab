@@ -23,7 +23,8 @@ const CPORT = Number(process.env.VERIFY_CONTROL_PORT || 28640 + Math.floor(Math.
 const TPORT = CPORT + 1;
 const CB = `http://127.0.0.1:${CPORT}`;
 const TB = `http://127.0.0.1:${TPORT}`;
-const PROGRESS_FILE = path.join(ROOT, 'scripts', `.verify-progress-${process.pid}.json`);
+const VERIFY_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'breachlab-verify-'));
+const PROGRESS_FILE = path.join(VERIFY_DIR, 'progress.json');
 
 const results = [];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -639,7 +640,7 @@ async function main() {
   } finally {
     try { child.kill(); } catch { /* ignore */ }
     await sleep(300);
-    try { fs.rmSync(PROGRESS_FILE, { force: true }); } catch { /* ignore */ }
+    try { fs.rmSync(VERIFY_DIR, { recursive: true, force: true }); } catch { /* ignore */ }
   }
 }
 

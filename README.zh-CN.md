@@ -15,7 +15,7 @@
 | --- | ---: | --- |
 | 内置关卡 | 28 | 4 个等级 × 7 关，覆盖 10 个能力分类，100–500 XP/关，共 7,750 XP |
 | 内置指南 | 18 篇 | 约 4.4 万字，从 HTTP 基础到内网、云原生、移动端与报告写作 |
-| Python 脚本模块 | 10 课时 | 独立入口（`#/python`）、独立目录与进度跟踪，10 个可运行脚本，20 XP/课时 |
+| Python 脚本模块 | 10 课时 + 脚本工坊 | 独立入口（`#/python`）、独立目录/进度、浏览器内脚本编辑器与运行历史（`#/python/workspace`），20 XP/课时 |
 | 实战项目 | 11 个 | 44 个里程碑，内置靶场与扩展环境结合，共 1,100 XP |
 | 工具速查 | 38 条 | 侦察、Web、认证口令、后渗透、移动逆向、云原生与 Payload 速查 |
 | 学习激励 | 6 级军衔 | 见习探员 → 初级安全工程师 → 渗透测试工程师 → 高级渗透测试工程师 → 安全专家 → 首席安全顾问（总经验 9,410 XP） |
@@ -143,7 +143,20 @@ npm test              # 依次运行 verify 与 UI 两项（Python 测试单独�
 
 Python 脚本教学是**独立学习模块**，不混入通用指南：它有独立的侧边栏入口（**Python 脚本**，路由 `#/python`）、10 个课时的独立目录、按课时记录的进度（每课 20 XP）和关联靶场链接。知识库保持 18 篇指南；配套还有实战项目《Python 渗透脚本工坊》和 `scripts/python/` 下的 10 个可运行脚本。
 
-启动控制台时会自动检查 Python 运行时和 `requests` 依赖，把结果写入启动日志、`/healthz` 以及模块页面的环境面板；检测失败时会在启动日志与页面中给出安装命令，课时内容仍可阅读。模块页面的“重新检查”按钮（或 `/api/python/status`）可以重新执行检查。脚本默认目标为本地靶场，需要 Python 3.9+，唯一第三方依赖是 `requests`：
+启动控制台时会自动检查 Python 运行时和 `requests` 依赖，把结果写入启动日志、`/healthz` 以及模块页面的环境面板；检测失败时会在启动日志与页面中给出安装命令，课时内容仍可阅读。模块页面的“重新检查”按钮（或 `/api/python/status`）可以重新执行检查。脚本默认目标为本地靶场，需要 Python 3.9+，唯一第三方依赖是 `requests`。
+
+### 脚本工坊（`#/python/workspace`）
+
+模块内置浏览器内的**脚本工坊**：
+
+- 支持新建、编辑名称/代码、保存、运行和删除多条脚本；脚本以真实 `.py` 文件保存在进度目录（`python-scripts/<id>.py`，Docker 中为 `/app/state/python-scripts/`）；
+- Node 会解析可用的 Python 解释器（项目 `.venv`、`python3`、`python` 或 `py -3`），为选中的脚本启动子进程；
+- stdout / stderr 通过 NDJSON 流式实时返回，页面显示退出码、耗时、超时和错误信息；
+- 运行记录保存在进度目录的 `python-runs.json`（保留最近 100 次），包含代码快照、stdout、stderr、退出码、耗时与提取出的 `FLAG{...}`；
+- 历史面板显示每次运行及其返回的 flag，详情可查看输出、错误与当时运行的代码；
+- 接口：`GET/POST /api/python/scripts`、`GET/PUT/DELETE /api/python/scripts/:id`、`POST /api/python/scripts/:id/run`、`GET /api/python/runs`、`GET /api/python/runs/:id`。
+
+用户脚本以仓库根目录为工作目录，`BREACHLAB_TARGET_URL` 指向内部靶场（通常 `http://127.0.0.1:8401`），`scripts/python` 加入 `PYTHONPATH`。默认单次运行超时 30 秒（可用 `PYTHON_RUN_TIMEOUT_MS` 调整，范围 1–300 秒），每路输出上限 200 KB。Docker 镜像已内置 Python 3 与 `requests`。
 
 ```bash
 python -m venv .venv
@@ -177,7 +190,7 @@ python scripts/python/07_oauth_chain.py
 
 ## Docker 与真实服务器部署
 
-仓库已经包含可直接构建的容器镜像定义：基于 `node:24-alpine`，单个容器内同时运行控制台（8400）与漏洞靶场（8401），以非 root 的 `node` 用户运行，内置命令注入关卡需要的 BusyBox `ping`，学习进度写入 `/app/state/progress.json`（`/app/state` 目录挂载为命名卷）。`/app/data` 下的源码数据保留在镜像内，升级镜像时会更新关卡、指南与项目，不会覆盖学习进度。
+仓库已经包含可直接构建的容器镜像定义：基于 `node:24-alpine`，单个容器内同时运行控制台（8400）与漏洞靶场（8401），以非 root 的 `node` 用户运行，内置 BusyBox `ping` 以及 Python 3 + `requests`，学习进度、用户脚本与运行历史写入 `/app/state`（命名卷：进度在 `/app/state/progress.json`，用户脚本在 `/app/state/python-scripts/`）。`/app/data` 下的源码数据保留在镜像内，升级镜像时会更新关卡、指南与项目，不会覆盖学习进度或已保存脚本。
 
 ### 方案 A：直接暴露 HTTP 端口（最快）
 
@@ -230,7 +243,7 @@ docker exec breachlab node scripts/verify-labs.js
 
 - 没有 `.env` 时，`docker compose up -d` 只把端口绑定到 `127.0.0.1`，公开地址默认为 `http://127.0.0.1:8400/8401`，适合本机 Docker 测试。
 - 镜像不内置 Chrome，容器内的存储型 XSS 审核机器人会使用确定性的 DOM 事件模拟兜底；如果希望真实无头浏览器执行，可基于本镜像安装 Chrome 并设置 `CHROME_PATH`。
-- 镜像不包含 Python 运行时；Python 教学脚本请在宿主机（或单独的 Python 容器）运行，并用 `--base-url` 指向对外靶场地址。
+- 镜像已内置 Python 3 与 `requests`，因此脚本工坊和启动环境检查在容器内也可直接使用；宿主机上仍可按 `README` 的方式对远程靶场运行 `scripts/python/*.py`。
 - 镜像已通过 `docker build`、`docker compose up -d` 健康检查，并在容器内完整运行 `node scripts/verify-labs.js` **30 / 30 通过**（28 关 + 控制面 + 计分）；`deploy/Caddyfile` 也已通过 `caddy validate`。
 - 本项目故意包含 RCE 级练习关卡，容器化只能限制影响范围，不能让一个故意脆弱的服务安全地暴露在任意公网上。请通过防火墙白名单、VPN 或带认证的网关限制访问；不要直接放在不可信的公网主机上。
 
@@ -265,7 +278,9 @@ breachlab/
 │   ├── markdown.js               # 轻量 Markdown 渲染器（代码块、表格、目录）
 │   ├── guides.js                 # 指南加载与 frontmatter 解析
 │   ├── python-module.js          # Python 独立模块的课时加载与目录
-│   ├── python-env.js             # 启动时检查 Python 与 requests
+│   ├── python-env.js             # Python 与 requests 检测/解释器解析
+│   ├── python-scripts.js         # 用户脚本 CRUD 与运行历史持久化
+│   ├── python-runner.js          # 启动 Python、流式转发输出与结束事件
 │   ├── progress.js               # 进度/XP/军衔/项目/Python/报告状态
 │   └── report.js                 # Markdown 报告生成
 ├── labs/target/
@@ -278,7 +293,7 @@ breachlab/
 │   └── lab/csrf-attacker.html    # CSRF 攻击页面
 └── scripts/
     ├── verify-labs.js            # 28 关 + 控制面端到端验证
-    ├── verify-python.js          # 在隔离靶场上运行 10 个 Python 教学脚本
+    ├── verify-python.js          # 10 个教学脚本 + 脚本工坊端到端验证
     ├── ui-smoke.js               # 浏览器端到端冒烟测试
     └── python/
         ├── README.md · requirements.txt · common.py
@@ -343,8 +358,10 @@ AD、Kubernetes 与移动端项目需要自行准备隔离环境，具体参考�
 - `npm run verify`：启动隔离端口的完整服务，逐个执行 **28 个关卡的真实利用链**并提交 flag；随后验证 bootstrap 不泄露 flag、指南接口与目录、独立 Python 模块（10 课时、课时接口、环境状态）、Python/指南/里程碑/笔记进度、报告保存与 Markdown 导出（28 条发现、包含测试人员、不包含任何真实 flag）、XP 合计 7,795（28 关满分 + 1 篇指南 + 1 个里程碑）与最高军衔。
 - `npm run test:ui`：用 `playwright-core` 驱动本机 Chrome，覆盖总览 → 关卡搜索/筛选 → 关卡详情（提示、错误 flag、正确 flag、完成弹窗、笔记）→ 指南加载与已读 → 独立 Python 模块（侧边栏入口、10 课时目录、环境面板、课时正文、标记完成与进度）→ 工具搜索/分类 → 项目里程碑 → 报告编辑/保存/下载 → 设置改名/重置 → 真实浏览器 CSRF 流程（账号页正常改邮箱不得触发关卡标记；攻击页跨源表单改绑后才显示 flag）→ 手机视口折叠导航与无横向溢出。
 - `npm run test:python`：在隔离靶场上依次运行 `scripts/python/` 下的 10 个脚本，核对每个脚本能从响应中提取出对应关卡的 flag（需要 Python 3.9+ 与 `requests`）。
-- 当前验证结果：`verify-labs.js` **30 / 30 通过**；`ui-smoke.js` **11 / 11 通过**，无浏览器控制台错误；`verify-python.js` **10 / 10 通过**。
-- 容器验证：`docker build` 构建成功；`docker compose up -d` 健康检查通过；容器内执行 `node scripts/verify-labs.js` **30 / 30 通过**；通过端口重映射实际走通 OAuth 与 CSRF 关卡；`deploy/Caddyfile` 通过 `caddy validate`。容器内没有 Python 运行时，启动检查会提示未就绪，模块页面显示安装指引，但课时仍可正常阅读。
+- `npm run test:ui` 已覆盖脚本工坊：新建、编辑、流式运行、stderr、历史 flag 与详情、删除（12 步）。
+- `npm run test:python` 已覆盖脚本工坊端到端流程：创建/编辑/删除脚本、流式 stdout/stderr 时序、退出事件、`.py` 文件落盘与历史记录（11 项：10 个教学脚本 + 脚本工坊）。
+- 当前验证结果：`verify-labs.js` **30 / 30 通过**；`ui-smoke.js` **12 / 12 通过**，无浏览器控制台错误；`verify-python.js` **11 / 11 通过**。
+- 容器验证：`docker build` 构建成功；镜像内置 Python 3 + `requests`，启动检查通过；容器内执行 `node scripts/verify-labs.js` **30 / 30 通过**、`node scripts/verify-python.js` **11 / 11 通过**；通过端口重映射实际走通 OAuth 与 CSRF 关卡；`deploy/Caddyfile` 通过 `caddy validate`。
 - 视觉检查：使用 design-taste 的 `inspect.mjs --app` 在 1440 / 768 / 390 三个宽度检查全部主要页面；最终各页面 0 FAIL。`lint.mjs --app` 的剩余提示为样式表设计决定（数字/ID 使用等宽字体、弹窗阴影、焦点环与里程碑序号），已确认可保留。
 
 ## 安全边界与注意事项

@@ -10,6 +10,8 @@ const { TOOLS, TOOL_CATEGORIES } = require('./data/tools');
 const { loadGuides, guideMeta, getGuide } = require('./lib/guides');
 const { modulePayload, pythonMeta, getPythonLesson, loadPythonLessons } = require('./lib/python-module');
 const { checkPythonEnvironment } = require('./lib/python-env');
+const { listScripts, getScript, createScript, updateScript, deleteScript, listRuns, getRun } = require('./lib/python-scripts');
+const { startPythonRun } = require('./lib/python-runner');
 const progress = require('./lib/progress');
 const { buildMarkdown } = require('./lib/report');
 const { createTargetServer } = require('./labs/target/server');
@@ -18,7 +20,7 @@ const PORT = Number(process.env.PORT || 8400);
 const TARGET_PORT = Number(process.env.TARGET_PORT || 8401);
 const BIND_HOST = process.env.BIND_HOST || '127.0.0.1';
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 
 function normalizeBaseUrl(value, fallback) {
   const raw = String(value || fallback || '').trim();
@@ -211,6 +213,86 @@ async function handleApi(req, res, pathname, url) {
 
   if (method === 'GET' && pathname === '/api/python/status') {
     return sendJson(res, 200, { ok: true, pythonEnv: getPythonEnv(true) });
+  }
+
+  if (method === 'GET' && pathname === '/api/python/scripts') {
+    return sendJson(res, 200, { scripts: listScripts() });
+  }
+
+  if (method === 'POST' && pathname === '/api/python/scripts') {
+    const body = await readJson(req);
+    const script = createScript({ name: body.name, code: body.code });
+    return sendJson(res, 201, { ok: true, script });
+  }
+
+  const pythonScriptMatch = pathname.match(/^\/api\/python\/scripts\/([^/]+)$/);
+  if (pythonScriptMatch) {
+    const id = decodeURIComponent(pythonScriptMatch[1]);
+    if (method === 'GET') {
+      const script = getScript(id);
+      if (!script) return sendJson(res, 404, { error: '脚本不存在' });
+      return sendJson(res, 200, { script });
+    }
+    if (method === 'PUT' || method === 'PATCH') {
+      const body = await readJson(req);
+      const script = updateScript(id, { name: body.name, code: body.code });
+      if (!script) return sendJson(res, 404, { error: '脚本不存在' });
+      return sendJson(res, 200, { ok: true, script });
+    }
+    if (method === 'DELETE') {
+      if (!deleteScript(id)) return sendJson(res, 404, { error: '脚本不存在' });
+      return sendJson(res, 200, { ok: true });
+    }
+    return sendJson(res, 405, { error: '不支持的请求方法' });
+  }
+
+  const pythonRunMatch = pathname.match(/^\/api\/python\/scripts\/([^/]+)\/run$/);
+  if (method === 'POST' && pythonRunMatch) {
+    const id = decodeURIComponent(pythonRunMatch[1]);
+    if (!getScript(id)) return sendJson(res, 404, { error: '脚本不存在' });
+    await readJson(req);
+    res.writeHead(200, {
+      'Content-Type': 'application/x-ndjson; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Accel-Buffering': 'no',
+    });
+    if (typeof res.flushHeaders === 'function') res.flushHeaders();
+    const writeEvent = (event) => {
+      if (res.writableEnded) return;
+      try {
+        res.write(`${JSON.stringify(event)}\n`);
+      } catch {
+        /* 客户端可能已断开 */
+      }
+    };
+    const runHandle = startPythonRun(id, {
+      targetUrl: TARGET_INTERNAL_BASE,
+      controlUrl: CONTROL_BASE,
+      onEvent: writeEvent,
+    });
+    res.on('close', () => {
+      if (!res.writableEnded) runHandle.cancel();
+    });
+    runHandle.promise
+      .then(() => {
+        if (!res.writableEnded) res.end();
+      })
+      .catch((error) => {
+        writeEvent({ type: 'error', message: error.message || '脚本运行失败' });
+        if (!res.writableEnded) res.end();
+      });
+    return;
+  }
+
+  if (method === 'GET' && pathname === '/api/python/runs') {
+    return sendJson(res, 200, { runs: listRuns(50) });
+  }
+
+  const pythonRunDetailMatch = pathname.match(/^\/api\/python\/runs\/([^/]+)$/);
+  if (method === 'GET' && pythonRunDetailMatch) {
+    const run = getRun(decodeURIComponent(pythonRunDetailMatch[1]));
+    if (!run) return sendJson(res, 404, { error: '运行记录不存在' });
+    return sendJson(res, 200, { run });
   }
 
   if (method === 'GET' && pathname.startsWith('/api/python/')) {

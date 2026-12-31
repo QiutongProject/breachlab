@@ -16,7 +16,7 @@ from common import build_parser, normalize_base, require_flag
 
 def main() -> None:
     parser = build_parser("BreachLab · 网关路径归一化绕过")
-    parser.add_argument("--encoded", action="store_true", help="使用 %2e%2e 编码版本")
+    parser.add_argument("--encoded", action="store_true", help="使用 %%2e%%2e 编码版本")
     args = parser.parse_args()
     base = normalize_base(args.base_url)
     parsed = urlsplit(base)

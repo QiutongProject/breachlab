@@ -1,5 +1,35 @@
 # Changelog
 
+## [2.2.0] - 2026-12-31
+
+### Added
+
+- **In-browser Python script workshop** at `#/python/workspace`:
+  - create, edit, save, run and delete multiple user scripts;
+  - scripts stored as real `.py` files in the progress directory (`<state>/python-scripts/<id>.py`);
+  - Node resolves a Python interpreter (project `.venv`, `python3`, `python` or `py -3`) and spawns a subprocess for the saved script;
+  - stdout/stderr stream back in real time over NDJSON (`fetch` stream), with exit code, duration, timeout and error events;
+  - run history persisted to `<state>/python-runs.json` (last 100 runs) with code snapshot, stdout, stderr, exit code, duration and extracted `FLAG{...}` values;
+  - history UI lists runs and returned flags, with expandable output/error/code detail;
+  - 30-second default per-run timeout (override `PYTHON_RUN_TIMEOUT_MS`, 1–300 s), 200 KB output cap per stream, `BREACHLAB_TARGET_URL` injected into script environment.
+- New APIs: `GET/POST /api/python/scripts`, `GET/PUT/DELETE /api/python/scripts/:id`, `POST /api/python/scripts/:id/run`, `GET /api/python/runs`, `GET /api/python/runs/:id`.
+- Docker image now installs Python 3 and `requests` so the script workshop and environment check work inside the container.
+
+### Changed
+
+- Python module landing page now links to the script workshop; module progress and environment panel remain unchanged.
+- Test state isolation: verify/UI/Python suites use OS temp state directories, so user scripts/history no longer pollute the repository.
+- Verification expanded: script-workshop CRUD/streaming/history/flag checks in `verify-python.js`, browser workflow in `ui-smoke.js`.
+
+### Verification
+
+- `npm run verify`: 30 / 30 passed.
+- `npm run test:ui`: 12 / 12 passed, no browser console errors.
+- `npm run test:python`: 11 / 11 passed (10 teaching scripts + script workshop).
+- Container: `verify-labs.js` 30 / 30 and `verify-python.js` 11 / 11 passed inside; Python 3.14.11 + requests 2.34.2 detected at startup.
+
+---
+
 ## [2.1.0] - 2026-12-31
 
 ### Changed
